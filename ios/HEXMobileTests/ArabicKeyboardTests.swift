@@ -255,7 +255,8 @@ final class ArabicKeyboardTests: XCTestCase {
         type("عليكم")
         type("كيغ")
         type("انا")
-        XCTAssertEqual(field.text, "السلام عليكم كيف انا ")
+        type("شلونك")
+        XCTAssertEqual(field.text, "السلام عليكم كيف انا شلونك ")
     }
 
     // MARK: - Swipe typing
@@ -275,6 +276,16 @@ final class ArabicKeyboardTests: XCTestCase {
         }
         let afterPeace = decoder.decode(SwipePath.through("عليكم", keys: keys), keys: keys, previous: "السلام").map(\.text)
         XCTAssertEqual(afterPeace.first, "عليكم")
+    }
+
+    /// Gulf and Kuwaiti words the news and subtitles barely have swipe and complete too.
+    func testGulfWordsSwipeAndComplete() throws {
+        let (decoder, keys, model) = try swipeDecoder()
+        for word in ["شلونك", "شلون", "شنو", "هالحين", "شفيك"] {
+            let read = decoder.decode(SwipePath.through(word, keys: keys), keys: keys).map(\.text)
+            XCTAssertEqual(read.first, word, "\(word): \(read)")
+        }
+        XCTAssertTrue(model.completions(of: "شلون", after: nil, longest: 24, allowing: { _ in true }).contains("شلونك"))
     }
 
     /// How often a clean swipe through the model's 300 commonest words of two or more letters
