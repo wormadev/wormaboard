@@ -354,16 +354,16 @@ final class FullKeyboardEngineTests: XCTestCase {
         XCTAssertEqual(target.text, ",ok. ,<:")
     }
 
-    /// Settings › Labs › Comma and period keys: the flag rebuilds the layout with a comma
+    /// Settings › Labs › Comma key and Period key: the flags rebuild the layout with a comma
     /// just left of the space bar and a period just right of it, which type themselves (shift
     /// leaves them as they are), and only on an iPhone's letters page in a text field.
     func testCommaAndPeriodKeysTypeByTheSpaceBar() throws {
         engine.width = 402
-        XCTAssertFalse(engine.layout.commaPeriodKeys)
+        XCTAssertEqual(engine.layout.commaPeriodKeys, [])
         XCTAssertNil(engine.layout.key(.character(",")))
         XCTAssertNil(engine.layout.key(.character(".")))
-        engine.commaPeriodKeys = true
-        XCTAssertTrue(engine.layout.commaPeriodKeys)
+        engine.commaPeriodKeys = .both
+        XCTAssertEqual(engine.layout.commaPeriodKeys, .both)
         let comma = try XCTUnwrap(engine.layout.key(.character(",")))
         let period = try XCTUnwrap(engine.layout.key(.character(".")))
         let space = try XCTUnwrap(engine.layout.key(.space))
@@ -404,14 +404,14 @@ final class FullKeyboardEngineTests: XCTestCase {
         target.keyboardType = .default
         engine.configureForField()
         engine.pad = .docked(.mini)
-        XCTAssertFalse(engine.layout.commaPeriodKeys)
+        XCTAssertEqual(engine.layout.commaPeriodKeys, [])
         XCTAssertNil(engine.layout.keys.first { $0.row == 3 && $0.kind == .character(",") }, "an iPad keeps Apple's bottom row")
         XCTAssertNil(engine.layout.keys.first { $0.row == 3 && $0.kind == .character(".") })
         XCTAssertEqual(engine.layout.key(.character(","))?.row, 2, "the docked iPad's own pair")
         engine.pad = nil
         engine.letterLayout = .dvorak
         engine.dvorakPunctuation = true
-        XCTAssertFalse(engine.layout.commaPeriodKeys, "Dvorak punctuation already has both on row 1")
+        XCTAssertEqual(engine.layout.commaPeriodKeys, [], "Dvorak punctuation already has both on row 1")
         XCTAssertEqual(engine.layout.key(.character(","))?.row, 0)
         XCTAssertEqual(engine.layout.key(.character(";"))?.row, 3)
     }

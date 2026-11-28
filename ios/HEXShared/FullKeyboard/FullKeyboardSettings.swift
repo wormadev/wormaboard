@@ -66,9 +66,11 @@ struct FullKeyboardSettings {
     /// Simulator scenes pass `--experiment-dvorak-punctuation` for Settings › Labs ›
     /// Dvorak punctuation keys.
     static let dvorakPunctuationLaunchArgument = "--experiment-dvorak-punctuation"
-    /// Simulator scenes pass `--experiment-comma-period-keys` for Settings › Labs ›
-    /// Comma and period keys.
+    /// Simulator scenes pass `--experiment-comma-period-keys` for both of Settings › Labs ›
+    /// Comma key and Period key, or `--experiment-comma-key` or `--experiment-period-key` for one.
     static let commaPeriodKeysLaunchArgument = "--experiment-comma-period-keys"
+    static let commaKeyLaunchArgument = "--experiment-comma-key"
+    static let periodKeyLaunchArgument = "--experiment-period-key"
     /// Simulator scenes pass `--experiment-quick-accents` for Settings › Labs ›
     /// Quick accents.
     static let quickAccentsLaunchArgument = "--experiment-quick-accents"
@@ -113,6 +115,8 @@ struct FullKeyboardSettings {
         static let wormaDictationKey = "experiments.wormaDictationKey"
         static let wormaDictationTray = "settings.wormaDictationTray"
         static let commaPeriodKeys = "experiments.commaPeriodKeys"
+        static let commaKey = "experiments.commaKey"
+        static let periodKey = "experiments.periodKey"
         static let quickAccents = "experiments.quickAccents"
         static let emojiShortcodes = "experiments.emojiShortcodes"
     }
@@ -455,13 +459,30 @@ struct FullKeyboardSettings {
         }
     }
 
-    /// Settings › Labs › Comma and period keys (off by default): a comma just left of the
-    /// space bar and a period just right of it, both a letter wide, on an iPhone's letters page
-    /// in a text field. Where Dvorak punctuation is drawn its row 1 already has both, so they
-    /// aren't added again. Stored as `experiments.commaPeriodKeys`.
-    var commaPeriodKeys: Bool {
-        get { defaults?.bool(forKey: Key.commaPeriodKeys) ?? false }
-        nonmutating set { defaults?.set(newValue, forKey: Key.commaPeriodKeys) }
+    /// Settings › Labs › Comma key (off by default): a comma just left of the space bar, a
+    /// letter wide, on an iPhone's letters page in a text field. Where Dvorak punctuation is
+    /// drawn its row 1 already has one, so it isn't added again. Stored as
+    /// `experiments.commaKey`; unset, it follows upstream's one Comma and period keys switch
+    /// (`experiments.commaPeriodKeys`), so a keyboard that had both keeps them.
+    var commaKey: Bool {
+        get { defaults?.object(forKey: Key.commaKey) as? Bool ?? defaults?.bool(forKey: Key.commaPeriodKeys) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.commaKey) }
+    }
+
+    /// Settings › Labs › Period key (off by default): a period just right of the space bar,
+    /// as `commaKey` is left of it. Stored as `experiments.periodKey`, unset following
+    /// `experiments.commaPeriodKeys` the same way.
+    var periodKey: Bool {
+        get { defaults?.object(forKey: Key.periodKey) as? Bool ?? defaults?.bool(forKey: Key.commaPeriodKeys) ?? false }
+        nonmutating set { defaults?.set(newValue, forKey: Key.periodKey) }
+    }
+
+    /// The keys `commaKey` and `periodKey` put by the space bar.
+    var commaPeriodKeys: CommaPeriodKeys {
+        var keys: CommaPeriodKeys = []
+        if commaKey { keys.insert(.comma) }
+        if periodKey { keys.insert(.period) }
+        return keys
     }
 
     /// Settings › Labs › Quick accents: a held letter's callout opens on its language's
@@ -509,7 +530,8 @@ struct FullKeyboardSettings {
     /// `--hex-key left|right` for the Hex key's side, `--number-row on|off` for the number row,
     /// `--join-unfolded-keyboard on|off` for the joined keyboard on the Duo unfolded,
     /// `--experiment-dvorak-punctuation` for the Dvorak punctuation keys,
-    /// `--experiment-comma-period-keys` for the comma and period keys, and
+    /// `--experiment-comma-period-keys` for the comma and period keys (`--experiment-comma-key`
+    /// or `--experiment-period-key` for one), and
     /// `--experiment-quick-accents` for the quick accents.
     func applyLaunchArguments(_ arguments: [String] = ProcessInfo.processInfo.arguments) {
         if arguments.contains(Self.launchArgument) {
@@ -532,8 +554,11 @@ struct FullKeyboardSettings {
         if arguments.contains(Self.dvorakPunctuationLaunchArgument) {
             dvorakPunctuation = true
         }
-        if arguments.contains(Self.commaPeriodKeysLaunchArgument) {
-            commaPeriodKeys = true
+        if arguments.contains(Self.commaPeriodKeysLaunchArgument) || arguments.contains(Self.commaKeyLaunchArgument) {
+            commaKey = true
+        }
+        if arguments.contains(Self.commaPeriodKeysLaunchArgument) || arguments.contains(Self.periodKeyLaunchArgument) {
+            periodKey = true
         }
         if arguments.contains(Self.quickAccentsLaunchArgument) {
             quickAccents = true

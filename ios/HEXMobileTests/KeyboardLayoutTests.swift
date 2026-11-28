@@ -1167,7 +1167,7 @@ final class KeyboardLayoutTests: XCTestCase {
         XCTAssertNotEqual(try plane(punctuated), try plane(apple), "the narrower row 1 is its own plane")
     }
 
-    /// Settings › Labs › Comma and period keys changes only an iPhone's letters page in a
+    /// Settings › Labs › Comma key and Period key change only an iPhone's letters page in a
     /// text field: every other page, field, arrangement and iPad builds the same keys with it on
     /// as with it off, and where Dvorak punctuation is drawn its row 1 already has both.
     func testCommaAndPeriodKeysChangeOnlyAnIPhonesLettersPage() {
@@ -1183,10 +1183,10 @@ final class KeyboardLayoutTests: XCTestCase {
                             )
                             let on = KeyboardLayout(
                                 width: width, layer: layer, field: field, showsGlobe: globe,
-                                language: .english, letters: letters, commaPeriodKeys: true
+                                language: .english, letters: letters, commaPeriodKeys: .both
                             )
-                            XCTAssertEqual(on.commaPeriodKeys, layer == .letters && field == .text, label)
-                            if on.commaPeriodKeys {
+                            XCTAssertEqual(on.commaPeriodKeys, layer == .letters && field == .text ? .both : [], label)
+                            if !on.commaPeriodKeys.isEmpty {
                                 XCTAssertNotEqual(on.keys, off.keys, label)
                                 XCTAssertEqual(on.keys.filter { $0.kind == .character(",") }.count, 1, label)
                                 XCTAssertEqual(on.keys.filter { $0.kind == .character(".") }.count, 1, label)
@@ -1202,8 +1202,8 @@ final class KeyboardLayoutTests: XCTestCase {
         for pad in [KeyboardPadPlacement.docked(.mini), .docked(.medium), .docked(.large), .floating] {
             for orientation in [KeyboardOrientation.portrait, .landscape] {
                 let off = KeyboardLayout(width: 402, orientation: orientation, pad: pad)
-                let on = KeyboardLayout(width: 402, orientation: orientation, pad: pad, commaPeriodKeys: true)
-                XCTAssertFalse(on.commaPeriodKeys, "\(pad) \(orientation)")
+                let on = KeyboardLayout(width: 402, orientation: orientation, pad: pad, commaPeriodKeys: .both)
+                XCTAssertEqual(on.commaPeriodKeys, [], "\(pad) \(orientation)")
                 XCTAssertEqual(on.keys, off.keys, "\(pad) \(orientation)")
             }
         }
@@ -1212,19 +1212,19 @@ final class KeyboardLayoutTests: XCTestCase {
         let dvorakOff = KeyboardLayout(width: 402, language: .english, letters: .dvorak, dvorakPunctuation: true)
         let dvorakOn = KeyboardLayout(
             width: 402, language: .english, letters: .dvorak,
-            dvorakPunctuation: true, commaPeriodKeys: true
+            dvorakPunctuation: true, commaPeriodKeys: .both
         )
-        XCTAssertFalse(dvorakOn.commaPeriodKeys)
+        XCTAssertEqual(dvorakOn.commaPeriodKeys, [])
         XCTAssertEqual(dvorakOn.keys, dvorakOff.keys)
         // A web search field keeps Apple's one `.` by the space bar, and gains no comma.
-        let search = KeyboardLayout(width: 402, field: .webSearch, commaPeriodKeys: true)
+        let search = KeyboardLayout(width: 402, field: .webSearch, commaPeriodKeys: .both)
         XCTAssertEqual(search.keys.filter { $0.kind == .character(".") }.count, 1)
         XCTAssertNil(search.key(.character(",")))
         XCTAssertEqual(dvorakOn.key(.character(","))?.row, 0, "row 1's, not the bottom row's")
         XCTAssertEqual(dvorakOn.key(.character(";"))?.row, 3, "the semicolon stays")
     }
 
-    /// Settings › Labs › Comma and period keys, on: a comma sits just left of the space
+    /// Settings › Labs › Comma key and Period key, both on: a comma sits just left of the space
     /// bar and a period just right of it, a letter wide and taking their width from the bar,
     /// and no other key moves. It fits every joined bottom row the iPhone builds.
     func testCommaAndPeriodKeysSitBesideTheSpaceBar() throws {
@@ -1248,10 +1248,10 @@ final class KeyboardLayoutTests: XCTestCase {
             let on = KeyboardLayout(
                 width: width, orientation: orientation, language: .english, posture: posture,
                 windowInset: inset, phoneSize: phoneSize, joinsUnfoldedKeyboard: joins,
-                commaPeriodKeys: true
+                commaPeriodKeys: .both
             )
             let label = "\(width)pt \(orientation) \(posture) joins=\(joins)"
-            XCTAssertTrue(on.commaPeriodKeys, label)
+            XCTAssertEqual(on.commaPeriodKeys, .both, label)
             let m = on.metrics
             let offSpace = try XCTUnwrap(off.key(.space)).frame
             let space = try XCTUnwrap(on.key(.space)).frame
@@ -1284,7 +1284,7 @@ final class KeyboardLayoutTests: XCTestCase {
         }
     }
 
-    /// Settings › Labs › Comma and period keys on the Duo's split keyboard: a comma just
+    /// Settings › Labs › Comma key and Period key on the Duo's split keyboard: a comma just
     /// left of the left half's space bar and a period just right of the right half's, each a
     /// split letter wide and taking its width from that half's bar, which keeps its far end;
     /// the halves keep their edges and every other key stays put.
@@ -1292,7 +1292,7 @@ final class KeyboardLayoutTests: XCTestCase {
         let off = KeyboardLayout(width: 801, language: .english, posture: .unfoldedWide, windowInset: 75)
         let on = KeyboardLayout(
             width: 801, language: .english, posture: .unfoldedWide, windowInset: 75,
-            commaPeriodKeys: true
+            commaPeriodKeys: .both
         )
         let split = try XCTUnwrap(on.split)
         XCTAssertEqual(split, off.split, "the halves keep their edges")
@@ -1332,7 +1332,7 @@ final class KeyboardLayoutTests: XCTestCase {
         }
     }
 
-    /// Settings › Labs › Comma and period keys on the portrait bottom row, across widths,
+    /// Settings › Labs › Comma key and Period key on the portrait bottom row, across widths,
     /// phone sizes, globe and emoji, and every Hex key placement: the comma and period are there
     /// if and only if the space bar held three letters and two gaps, the bar they leave is still
     /// a letter wide, every key is inside the keyboard, and its midpoint hits itself.
@@ -1346,7 +1346,7 @@ final class KeyboardLayoutTests: XCTestCase {
                             KeyboardLayout(
                                 width: width, showsGlobe: globe, showsEmoji: emoji,
                                 hexPlacement: placement, phoneSize: phoneSize,
-                                commaPeriodKeys: punctuation
+                                commaPeriodKeys: punctuation ? .both : []
                             )
                         }
                         cases.append((layout(false), layout(true)))
@@ -1380,6 +1380,66 @@ final class KeyboardLayoutTests: XCTestCase {
             for key in on.keys {
                 XCTAssertTrue(bounds.contains(key.frame), "\(label) \(key.label)")
                 XCTAssertEqual(on.hitTest(CGPoint(x: key.frame.midX, y: key.frame.midY))?.kind, key.kind, "\(label) \(key.label)")
+            }
+        }
+    }
+
+    /// Settings › Labs › Comma key or Period key alone: only that key, a letter wide, on its
+    /// own side of the space bar (as Apple's web search `.` stands alone right of it), the bar
+    /// keeping its other end. On the split Duo it comes out of its own half's bar only. One key
+    /// still fits where the bar holds two letters and a gap, so it's there on bars too narrow
+    /// for both.
+    func testCommaOrPeriodKeyAloneSitsOnItsOwnSideOfTheSpaceBar() throws {
+        let off = KeyboardLayout(width: 402)
+        let offSpace = try XCTUnwrap(off.key(.space)).frame
+        let gap = off.metrics.gap
+        let commaOnly = KeyboardLayout(width: 402, commaPeriodKeys: .comma)
+        XCTAssertEqual(commaOnly.commaPeriodKeys, .comma)
+        XCTAssertNil(commaOnly.key(.character(".")), "no period")
+        let comma = try XCTUnwrap(commaOnly.key(.character(",")))
+        let commaSpace = try XCTUnwrap(commaOnly.key(.space)).frame
+        XCTAssertEqual(comma.frame.minX, offSpace.minX, accuracy: 0.001)
+        XCTAssertEqual(comma.frame.width, off.letterWidth, accuracy: 0.001)
+        XCTAssertEqual(comma.frame.maxX + gap, commaSpace.minX, accuracy: 0.001)
+        XCTAssertEqual(commaSpace.maxX, offSpace.maxX, accuracy: 0.001, "the bar keeps its right end")
+
+        let periodOnly = KeyboardLayout(width: 402, commaPeriodKeys: .period)
+        XCTAssertEqual(periodOnly.commaPeriodKeys, .period)
+        XCTAssertNil(periodOnly.key(.character(",")), "no comma")
+        let period = try XCTUnwrap(periodOnly.key(.character(".")))
+        let periodSpace = try XCTUnwrap(periodOnly.key(.space)).frame
+        XCTAssertEqual(periodSpace.minX, offSpace.minX, accuracy: 0.001, "the bar keeps its left end")
+        XCTAssertEqual(periodSpace.maxX + gap, period.frame.minX, accuracy: 0.001)
+        XCTAssertEqual(period.frame.width, off.letterWidth, accuracy: 0.001)
+        XCTAssertEqual(period.frame.maxX, offSpace.maxX, accuracy: 0.001)
+
+        let splitOff = KeyboardLayout(width: 801, language: .english, posture: .unfoldedWide, windowInset: 75)
+        for (keys, mark, other) in [(CommaPeriodKeys.comma, ",", "."), (.period, ".", ",")] {
+            let on = KeyboardLayout(
+                width: 801, language: .english, posture: .unfoldedWide, windowInset: 75, commaPeriodKeys: keys
+            )
+            XCTAssertNotNil(on.key(.character(mark)), mark)
+            XCTAssertNil(on.key(.character(other)), mark)
+            let bars = { (layout: KeyboardLayout) in layout.keys.filter { $0.kind == .space }.map(\.frame).sorted { $0.minX < $1.minX } }
+            let changed = zip(bars(on), bars(splitOff)).filter { $0 != $1 }.count
+            XCTAssertEqual(changed, 1, "\(mark): only its own half's bar gives up width")
+        }
+
+        for width in portraitWidths {
+            for (globe, emoji) in [(false, false), (true, true)] {
+                for placement in [HexKeyPlacement.leftOfSpace, .rightOfSpace] {
+                    let off = KeyboardLayout(width: width, showsGlobe: globe, showsEmoji: emoji, hexPlacement: placement)
+                    let bar = try XCTUnwrap(off.key(.space)).frame.width
+                    let room = bar >= 2 * off.letterWidth + off.metrics.gap
+                    for (keys, mark) in [(CommaPeriodKeys.comma, ","), (.period, ".")] {
+                        let on = KeyboardLayout(
+                            width: width, showsGlobe: globe, showsEmoji: emoji, hexPlacement: placement, commaPeriodKeys: keys
+                        )
+                        let label = "\(describe(on)) emoji=\(emoji) hex=\(placement.rawValue) \(mark)"
+                        XCTAssertEqual(on.key(.character(mark)) != nil, room, label)
+                        XCTAssertEqual(on.keys.count, off.keys.count + (room ? 1 : 0), label)
+                    }
+                }
             }
         }
     }
@@ -3723,18 +3783,49 @@ final class FullKeyboardSettingsTests: XCTestCase {
         XCTAssertEqual(defaults.object(forKey: "experiments.dvorakPunctuation") as? Bool, true)
     }
 
-    /// Settings › Labs › Comma and period keys is off by default, keeps its App Group
-    /// key, and `--experiment-comma-period-keys` turns it on.
-    func testCommaAndPeriodKeysAreOffByDefault() throws {
+    /// Settings › Labs › Comma key and Period key are each off by default and keep their
+    /// own App Group keys, so either can be on alone; `--experiment-comma-key` and
+    /// `--experiment-period-key` turn one on, `--experiment-comma-period-keys` both.
+    func testCommaKeyAndPeriodKeyAreOffByDefault() throws {
         let suite = "FullKeyboardSettingsTests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = FullKeyboardSettings(defaults: defaults)
-        XCTAssertFalse(settings.commaPeriodKeys)
-        XCTAssertFalse(FullKeyboardSettings(defaults: nil).commaPeriodKeys, "without the App Group")
+        XCTAssertFalse(settings.commaKey)
+        XCTAssertFalse(settings.periodKey)
+        XCTAssertEqual(settings.commaPeriodKeys, [])
+        XCTAssertEqual(FullKeyboardSettings(defaults: nil).commaPeriodKeys, [], "without the App Group")
+        settings.commaKey = true
+        XCTAssertEqual(settings.commaPeriodKeys, .comma)
+        XCTAssertEqual(defaults.object(forKey: "experiments.commaKey") as? Bool, true)
+        settings.commaKey = false
+        settings.periodKey = true
+        XCTAssertEqual(settings.commaPeriodKeys, .period)
+        XCTAssertEqual(defaults.object(forKey: "experiments.periodKey") as? Bool, true)
+        settings.periodKey = false
+        settings.applyLaunchArguments(["HEX", FullKeyboardSettings.commaKeyLaunchArgument])
+        XCTAssertEqual(settings.commaPeriodKeys, .comma)
+        settings.applyLaunchArguments(["HEX", FullKeyboardSettings.periodKeyLaunchArgument])
+        XCTAssertEqual(settings.commaPeriodKeys, .both)
+        settings.commaKey = false
+        settings.periodKey = false
         settings.applyLaunchArguments(["HEX", FullKeyboardSettings.commaPeriodKeysLaunchArgument])
-        XCTAssertTrue(settings.commaPeriodKeys)
-        XCTAssertEqual(defaults.object(forKey: "experiments.commaPeriodKeys") as? Bool, true)
+        XCTAssertEqual(settings.commaPeriodKeys, .both)
+    }
+
+    /// Upstream's one Comma and period keys switch (`experiments.commaPeriodKeys`), left on,
+    /// turns both new switches on, so that keyboard keeps both keys; a switch set since wins.
+    func testTheOldCommaAndPeriodKeysSwitchTurnsBothOn() throws {
+        let suite = "FullKeyboardSettingsTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "experiments.commaPeriodKeys")
+        let settings = FullKeyboardSettings(defaults: defaults)
+        XCTAssertTrue(settings.commaKey)
+        XCTAssertTrue(settings.periodKey)
+        XCTAssertEqual(settings.commaPeriodKeys, .both)
+        settings.commaKey = false
+        XCTAssertEqual(settings.commaPeriodKeys, .period, "turning one off keeps the other")
     }
 
     /// Settings › Labs › Quick accents is off by default, keeps its App Group key
