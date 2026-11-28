@@ -15,7 +15,9 @@ impl Capsule {
         }
     }
 
-    /// The ✕'s first step: ask before anything is lost.
+    /// The ✕'s first step: ask before anything is lost. The prototype's
+    /// open header has no ✕; Discard moves behind Stop in a follow-up.
+    #[allow(dead_code)]
     pub(super) fn ask_discard(&mut self) {
         if let State::Recording {
             stopping: false,
@@ -59,6 +61,7 @@ impl Capsule {
     }
 
     pub(super) fn capture_stopped(&mut self) {
+        self.presentation.hold_hover = false;
         if let State::Recording {
             recording, hovered, ..
         } = &self.state
@@ -107,6 +110,7 @@ impl Capsule {
     }
 
     pub(super) fn published(&mut self, manifest: Box<MeetingManifest>) {
+        self.presentation.hold_hover = false;
         self.live = Live::default();
         let hover = if self.hovered() {
             ReadyHover::Hovered

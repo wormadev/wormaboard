@@ -23,6 +23,7 @@ struct HEXMobileApp: App {
         VoiceIsolationSettings().applyLaunchArguments()
         MultilingualParakeetSettings().applyLaunchArguments()
         KeyboardParakeetSettings().applyLaunchArguments()
+        KeyboardParakeetSettings().forgetUnavailableWithoutReason()
         SettingsSnapshotFixture.applyDefaults()
         UNUserNotificationCenter.current().delegate = TypingConfigNotificationDelegate.shared
         HexInbox.sweep()
@@ -57,6 +58,8 @@ struct HEXMobileApp: App {
                     homeRequests: homeRequests
                 )
                 .onOpenURL { url in
+                    // What's new waits for an open that no link asked for.
+                    WhatsNew.openedByLink = true
                     // A typing config (`.mhexconfig`) from Files or a share sheet: its own sheet.
                     if TypingConfigInbox.handles(url) {
                         openedFromKeyboard = false
@@ -95,6 +98,8 @@ struct HEXMobileApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background {
+                        // The next open counts as plain again unless a link comes with it.
+                        WhatsNew.openedByLink = false
                         openedFromKeyboard = false
                         dictation.appMovedToBackground()
                     } else if phase == .active {

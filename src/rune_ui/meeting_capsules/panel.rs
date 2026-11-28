@@ -8,11 +8,13 @@ use rune::{Cursor, El, Icon, SpringPair, Transition, Tx, col, el, icon, row, tex
 use rune_theme_opencode::icons;
 
 mod finished;
+mod peek;
 
 use finished::discard_confirm;
 pub(super) use finished::ready;
-#[cfg(target_os = "windows")]
 use finished::ready_height;
+#[cfg(test)]
+pub(super) use peek::{LINK_FOOT, PEEK_FOOT, WORDS_FOOT};
 
 /// What a recording says beside its meter, in place of its title.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -47,14 +49,9 @@ impl Notice {
 /// A capsule ✕'s hit box: the open recording's discard and the ready
 /// panel's close.
 const CLOSE_BOX: f32 = CAPSULE.close;
-/// The panel's icon spine: the centre of its rows' 16 pt glyphs, where every
-/// ✕ is centred too.
-pub(super) const SPINE: f32 = CAPSULE.icon_spine();
-/// How far the discard ✕ hangs past the header's inset, so its centre lands
-/// on the spine.
-const CLOSE_NUDGE: f32 = REST_PX + CLOSE_BOX / 2.0 - SPINE;
-/// What the discard ✕ takes from the open header's field, on its free side.
-pub(super) const DISCARD_ROOM: f32 = CLOSE_BOX - CLOSE_NUDGE;
+/// What a discard ✕ would take from the open header's field. The open
+/// header is the waveform and the time alone: no bare ✕ beside them.
+pub(super) const DISCARD_ROOM: f32 = 0.0;
 /// The panel while it asks "Discard recording?": its header, the question
 /// and its consequence, and Keep and Discard (§2.4 of the design spec).
 pub(super) const CONFIRM_HEIGHT: f32 = REST_HEIGHT + CONFIRM_BODY;
@@ -64,12 +61,6 @@ const CONFIRM_BODY: f32 = 4.0 + 20.0 + 2.0 + 16.0 + 12.0 + CONFIRM_BUTTON + CONF
 const CONFIRM_BUTTON: f32 = 28.0;
 /// Keep and Discard sit this far in from the panel's sides and its edge.
 const CONFIRM_INSET: f32 = CAPSULE.button_inset;
-/// The ready panel's title band: its link's padding round the title and length.
-const TITLE_PY: f32 = 8.0;
-/// Clear space under the title link's hover fill.
-const TITLE_CLEAR: f32 = 8.0;
-/// Between the summary and the copies.
-const SUMMARY_GAP: f32 = 12.0;
 
 pub(super) fn recording_notice(shown: &Recording) -> Option<Notice> {
     // The microphone's own switch says more than the silence warning that
@@ -145,11 +136,12 @@ fn panel_row(
     label: &str,
     hint: Option<El>,
     first: bool,
+    lead: bool,
     enabled: bool,
     presence: f32,
     press: impl Fn(&mut Capsule, &mut Tx) + 'static,
 ) -> El {
-    let (ink, font) = if first {
+    let (ink, font) = if lead {
         (p.text(), p.k.ty.ui_medium)
     } else {
         (p.muted(), p.k.ty.ui)
@@ -185,41 +177,44 @@ fn panel_row(
                 .a11y_hidden(),
         )
         .children(hint);
-    let row_el = if first {
-        row_el.fill(p.k.c.layer_02).hover(p.k.c.hover).mb(ROW_GAP)
-    } else {
-        row_el.hover(p.k.c.hover)
-    };
+    // No row is filled at rest: the lead action leads by its ink and weight,
+    // and every row fills only under the pointer.
+    let row_el = row_el.hover(p.k.c.hover);
+    let row_el = if first { row_el.mb(ROW_GAP) } else { row_el };
     if enabled {
-        row_el
-            .focusable(true)
-            .no_window_drag()
-            // Rune buttons accept a release anywhere inside their rectangle.
-            // Track press travel only: no window move, drag item or grab cursor.
-            .on_drag(|c: &mut Capsule, d, tx| {
-                if d.phase == Phase::Down {
-                    c.live.row_swiped = false;
-                }
-                c.live.row_swiped |= d.dx.hypot(d.dy) > 4.;
-                if d.phase == Phase::Up
-                    && (d.cancelled() || d.x < 0. || d.x >= d.w || d.y < 0. || d.y >= d.h)
-                {
-                    c.live.row_swiped = false;
-                }
-                tx.live_only();
-            })
-            .on_press_tx(move |c: &mut Capsule, tx| {
-                if !std::mem::take(&mut c.live.row_swiped) {
-                    press(c, tx);
-                }
-            })
-            .opacity(presence)
+        pressed(row_el, press).opacity(presence)
     } else {
         row_el.disabled(true).opacity(0.5 * presence)
     }
 }
 
-/// Copy agent prompt and Copy all, for the recording or the ready meeting.
+/// Makes a wide row a button: pressed, unless the press swiped across it.
+fn pressed(row_el: El, press: impl Fn(&mut Capsule, &mut Tx) + 'static) -> El {
+    row_el
+        .focusable(true)
+        .no_window_drag()
+        // Rune buttons accept a release anywhere inside their rectangle.
+        // Track press travel only: no window move, drag item or grab cursor.
+        .on_drag(|c: &mut Capsule, d, tx| {
+            if d.phase == Phase::Down {
+                c.live.row_swiped = false;
+            }
+            c.live.row_swiped |= d.dx.hypot(d.dy) > 4.;
+            if d.phase == Phase::Up
+                && (d.cancelled() || d.x < 0. || d.x >= d.w || d.y < 0. || d.y >= d.h)
+            {
+                c.live.row_swiped = false;
+            }
+            tx.live_only();
+        })
+        .on_press_tx(move |c: &mut Capsule, tx| {
+            if !std::mem::take(&mut c.live.row_swiped) {
+                press(c, tx);
+            }
+        })
+}
+
+/// Copy agent prompt and Copy transcript, for the recording or the ready meeting.
 fn copy_rows(p: Paint, capsule: &Capsule, recording: bool) -> Vec<El> {
     let live = &capsule.live;
     let presence = |row| capsule.action_presence(row).opacity;
@@ -228,10 +223,12 @@ fn copy_rows(p: Paint, capsule: &Capsule, recording: bool) -> Vec<El> {
         panel_row(
             p,
             "copy-prompt",
-            &icons::OUTLINE_CONSOLE,
+            &crate::rune_ui::icons::SPARKLES_OUTLINE,
             tr("Copy agent prompt"),
             copied(LiveCopy::Prompt),
             true,
+            // While recording, Stop leads; the copies follow it.
+            !recording,
             true,
             presence(1),
             |c, tx| c.copy_prompt(tx),
@@ -240,8 +237,9 @@ fn copy_rows(p: Paint, capsule: &Capsule, recording: bool) -> Vec<El> {
             p,
             "copy-all",
             &icons::OUTLINE_COPY,
-            tr("Copy all"),
+            tr("Copy transcript"),
             copied(LiveCopy::All),
+            false,
             false,
             !recording || !live.entries.is_empty(),
             presence(2),
@@ -379,7 +377,7 @@ fn result(
                     .key("clock")
                     .gap(METER_GAP)
                     .center_y()
-                    .child(rec_dot(p).opacity(0.))
+                    .children(SHOWS_REC_DOT.then(|| rec_dot(p).opacity(0.)))
                     .child(
                         text(meeting::format_duration(duration))
                             .key("elapsed")
@@ -395,7 +393,7 @@ fn result(
         .w(CLOSE_WIDTH)
         .h(REST_HEIGHT)
         .center()
-        .children(manifest.map(|_| dismiss_button(p).transition(replace(capsule))));
+        .children(manifest.map(|_| dismiss_button(p, CLOSE_BOX).transition(replace(capsule))));
     let meta = meter_band();
     let space = el().key("space").grow(1.);
     // ✕ sits before the time in every corner. In a left corner the time
@@ -417,6 +415,7 @@ fn result(
             tr("Stopping…"),
             None,
             false,
+            true,
             false,
             stop.opacity,
             |_, _| {},
@@ -471,7 +470,7 @@ fn result(
         .key("rows")
         .px(PANEL_PAD)
         .children(copy_rows(p, capsule, false));
-    // The raised copy is as far from the title's row as from the next copy.
+    // The lead copy is as far from the title's row as from the next copy.
     let rows = if top {
         rows.pt(ROW_GAP).pb(PANEL_PAD)
     } else {
@@ -564,7 +563,8 @@ fn meter_band() -> El {
     row()
         .key("meta")
         .h(REST_HEIGHT)
-        .px(REST_PX)
+        .pl(REST_PL)
+        .pr(REST_PX)
         .center_y()
         .transition(Transition::none())
         .cursor(Cursor::Grab)
@@ -592,7 +592,7 @@ fn timer_text_width(minutes: u64) -> f32 {
 
 /// The time's width after `minutes`, dot and gap included.
 fn timer_width(minutes: u64) -> f32 {
-    timer_text_width(minutes) + REC_DOT + METER_GAP
+    timer_text_width(minutes) + DOT_ROOM
 }
 
 /// Only grow the compact header for a notice or another minute digit.
@@ -619,7 +619,7 @@ fn minutes_shown(capsule: &Capsule) -> u64 {
 /// The header's room for the field in a surface `width` wide: from the
 /// rows' inset to the time. Another digit on the time takes three columns.
 fn field_room(capsule: &Capsule, width: f32) -> f32 {
-    let room = width - 2. * REST_PX - METER_GAP - timer_width(minutes_shown(capsule));
+    let room = width - REST_PL - REST_PX - METER_GAP - timer_width(minutes_shown(capsule));
     room - discard_room(capsule).min((room - waveform::WIDTH).max(0.))
 }
 
@@ -662,7 +662,8 @@ pub(super) fn field_wanted(capsule: &Capsule) -> f32 {
         _ => false,
     };
     if open {
-        let room = PANEL_WIDTH - 2. * REST_PX - METER_GAP - timer_width(minutes_shown(capsule));
+        let room =
+            PANEL_WIDTH - REST_PL - REST_PX - METER_GAP - timer_width(minutes_shown(capsule));
         (room - DISCARD_ROOM).max(waveform::WIDTH)
     } else {
         waveform::WIDTH
@@ -706,7 +707,7 @@ pub(super) fn meter(p: Paint, capsule: &Capsule, shown: &Recording) -> El {
                 .key("clock")
                 .gap(METER_GAP)
                 .center_y()
-                .child(rec_dot(p))
+                .children(SHOWS_REC_DOT.then(|| rec_dot(p)))
                 .child(
                     text(elapsed)
                         .key("elapsed")
@@ -727,9 +728,20 @@ fn rec_dot(p: Paint) -> El {
         .a11y_hidden()
 }
 
-/// The open recording's height: its header, Stop, any notice and the copies.
-pub(super) fn open_height(shown: &Recording) -> f32 {
+/// The open recording's rows: its header, Stop, any notice and the copies.
+fn rows_height(shown: &Recording) -> f32 {
     open_height_without_notice() + notice_height(shown)
+}
+
+/// The open recording's height: its rows and the foot under them.
+pub(super) fn open_height(capsule: &Capsule, shown: &Recording) -> f32 {
+    rows_height(shown) + peek::height(capsule)
+}
+
+/// The room the open recording's foot takes under its copies.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub(super) fn foot_height(capsule: &Capsule) -> f32 {
+    peek::height(capsule)
 }
 
 /// The room the recording's notice line takes, when it says anything.
@@ -741,9 +753,16 @@ fn notice_height(shown: &Recording) -> f32 {
     }
 }
 
-/// The open panel a finished meeting grows from.
+/// The open panel a finished meeting grows from: no notice and no foot.
 pub(super) fn open_height_without_notice() -> f32 {
     OPEN_HEADER + ROW_GAP + COPIES_HEIGHT + PANEL_PAD
+}
+
+/// The transcribing and finished panel: the title band over the copies,
+/// without the recording's foot, as the replay checks its rests.
+#[cfg(test)]
+pub(super) fn result_height() -> f32 {
+    ready_height()
 }
 
 /// Where Stop is while recording and where the title is afterwards: the same
@@ -777,7 +796,7 @@ pub(super) fn veil(capsule: &Capsule, width: f32, height: f32) -> El {
 }
 
 impl Capsule {
-    /// How much of action row `row` (Stop, then the two copies) shows.
+    /// How much of action row `row` (Stop, the two copies, then the foot) shows.
     /// Whole wherever the surface isn't in motion.
     pub(super) fn action_presence(&self, row: usize) -> stage::Presence {
         let (
@@ -820,13 +839,14 @@ pub(super) fn arriving_header(
     presence: f32,
 ) -> El {
     let (right, top) = (capsule.corner.is_right(), capsule.corner.is_top());
-    let panel_height = open_height(shown);
+    let panel_height = rows_height(shown);
     let meter = meter(p, capsule, shown).opacity(presence);
     let spacer = el().key("space").grow(1.0);
     let meta = row()
         .key("meta")
         .h(REST_HEIGHT)
-        .px(REST_PX)
+        .pl(REST_PL)
+        .pr(REST_PX)
         .center_y()
         .transition(Transition::none());
     let meta = if right {
@@ -893,7 +913,7 @@ pub(super) fn recording(p: Paint, capsule: &Capsule, shown: &Recording, held: Op
     // The notice is measured against the resting header, so the ✕ arriving
     // never recuts it; it has gone once the field is as wide as it opens.
     let field = field_width(capsule);
-    let wide = PANEL_WIDTH - 2. * REST_PX - METER_GAP - timer_width(minutes_shown(capsule));
+    let wide = PANEL_WIDTH - REST_PL - REST_PX - METER_GAP - timer_width(minutes_shown(capsule));
     let widest = wide - DISCARD_ROOM;
     let covered = if widest > waveform::WIDTH {
         ((field - waveform::WIDTH) / (widest - waveform::WIDTH)).clamp(0., 1.)
@@ -939,6 +959,7 @@ pub(super) fn recording(p: Paint, capsule: &Capsule, shown: &Recording, held: Op
             },
             None,
             false,
+            true,
             !stopping && open && stop.takes_input(),
             stop.opacity,
             |c, tx| {
@@ -955,60 +976,31 @@ pub(super) fn recording(p: Paint, capsule: &Capsule, shown: &Recording, held: Op
         };
         stop_slot().child(row)
     });
-    let panel_height = if asking {
-        CONFIRM_HEIGHT
+    // The rows' own box, laid out as the finished meeting's is; the foot is
+    // a layer past its free edge, so nothing in the box moves for it.
+    let (panel_height, foot_room) = if asking {
+        (CONFIRM_HEIGHT, 0.)
     } else {
-        open_height(shown)
+        (rows_height(shown), peek::height(capsule))
     };
-    let (target_w, target_h, target_r) = if open {
-        (PANEL_WIDTH, panel_height, PANEL_RADIUS)
+    let (target_w, target_h) = if open {
+        (PANEL_WIDTH, panel_height + foot_room)
     } else {
-        (rest_width(shown), REST_HEIGHT, REST_HEIGHT / 2.0)
+        (rest_width(shown), REST_HEIGHT)
     };
     // The stage owns the outline. Before its first step the pill is at rest.
+    // At rest and open it keeps every capsule's corners.
     let (width, height, radius) = capsule
         .stage
         .outline()
-        .map_or((target_w, target_h, target_r), |o| {
+        .map_or((target_w, target_h, PANEL_RADIUS), |o| {
             (stage::grid(o.w), stage::grid(o.h), o.radius)
         });
     let header = meter_band();
     let spacer = el().key("space").grow(1.0);
-    // The ✕ keeps its place on the icon spine, over the header rather than
-    // in its row, so nothing beside it moves as it arrives; while the
-    // question is asked (or the discard is under way) it fades and takes no
-    // input.
-    let discard = (open && (!stopping || confirming)).then(|| {
-        let x = if right {
-            SPINE - CLOSE_BOX / 2.
-        } else {
-            PANEL_WIDTH - SPINE - CLOSE_BOX / 2.
-        };
-        let slot = row()
-            .key("discard-slot")
-            .size(CLOSE_BOX, CLOSE_BOX)
-            .absolute(x, (REST_HEIGHT - CLOSE_BOX) / 2.)
-            .center()
-            .child(
-                IconButton::new(&icons::CLOSE_SMALL)
-                    .variant(IconButtonVariant::GhostMuted)
-                    .control_size(ControlSize::Small)
-                    .label(tr("Discard recording"))
-                    .build(p.k)
-                    .key("discard")
-                    .cursor(Cursor::Pointer)
-                    .no_window_drag()
-                    .on_press_tx(|c: &mut Capsule, tx| {
-                        c.ask_discard();
-                        c.stir(tx);
-                    }),
-            );
-        if asking {
-            slot.opacity(0.0).inert()
-        } else {
-            slot.opacity(stop.opacity)
-        }
-    });
+    // The open header is the waveform and the time alone; Discard waits
+    // behind Stop's confirmation rather than a bare ✕ beside them.
+    let discard: Option<El> = None;
     let header = if right {
         header
             .children(discard)
@@ -1087,6 +1079,21 @@ pub(super) fn recording(p: Paint, capsule: &Capsule, shown: &Recording, held: Op
         // Leaving rows are drawn, not pressed.
         contents = contents.child(if open { rows } else { rows.inert() });
     }
+    // The foot is on the panel's free edge, a gap past the copies, so Stop
+    // stays a row from the pill and the copies keep their place as it grows.
+    let foot = (actions && !asking).then(|| {
+        let foot = peek::foot(p, capsule, shown)
+            .absolute(
+                PANEL_PAD + if right { width - PANEL_WIDTH } else { 0. },
+                if top {
+                    panel_height - PANEL_PAD + ROW_GAP
+                } else {
+                    height - panel_height + PANEL_PAD - foot_room
+                },
+            )
+            .w(PANEL_WIDTH - 2. * PANEL_PAD);
+        if open { foot } else { foot.inert() }
+    });
     let mut body = col()
         .key("pill")
         .role("status")
@@ -1095,7 +1102,7 @@ pub(super) fn recording(p: Paint, capsule: &Capsule, shown: &Recording, held: Op
         .fill(p.k.c.bg_base)
         .border(p.hair, p.k.c.border_base)
         .size(width, height)
-        .child(veil(capsule, width, height).child(contents))
+        .child(veil(capsule, width, height).child(contents).children(foot))
         .clip_rounded(radius)
         // The stage steps every frame; nothing here eases a second time.
         .motion(Spring::NONE)
@@ -1199,11 +1206,39 @@ pub(super) fn shell_word(path: &str) -> String {
     }
 }
 
+/// Formats an executable path for invoking `hex` with arguments in a shell:
+/// POSIX single-quoting on Unix, and PowerShell's call operator `& '...'` on
+/// Windows when the path needs quoting (paths with only ASCII alphanumerics
+/// and `\ / . _ - : + @ %` run unquoted in both PowerShell and cmd.exe).
+pub(super) fn command_for_path(path: &str, windows: bool) -> String {
+    if !windows {
+        return shell_word(path);
+    }
+    let plain = !path.is_empty()
+        && path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || r"\/._-:+@%".contains(c));
+    if plain {
+        path.to_owned()
+    } else {
+        format!("& '{}'", path.replace('\'', "''"))
+    }
+}
+
 /// This Hex's executable, to run its `hex meetings` commands.
 pub(super) fn hex_command() -> String {
     std::env::current_exe()
-        .map(|path| shell_word(&path.to_string_lossy()))
+        .map(|path| command_for_path(&path.to_string_lossy(), cfg!(target_os = "windows")))
         .unwrap_or_else(|_| "hex".to_owned())
+}
+
+/// Tells a coding agent how to read meeting `id` with this Hex executable.
+pub(in crate::rune_ui) fn meeting_agent_prompt(
+    id: &str,
+    title: &str,
+    recording: Option<u64>,
+) -> String {
+    agent_prompt(&hex_command(), id, title, recording)
 }
 
 /// Tells a coding agent how to read meeting `id` with `hex meetings`.
@@ -1212,7 +1247,7 @@ pub(super) fn agent_prompt(hex: &str, id: &str, title: &str, recording: Option<u
     let id = shell_word(id);
     let search = format!(
         "Find a topic, then read around the time it came up:\n  \
-         {hex} meetings search \"<words>\"\n  \
+         {hex} meetings search --meeting {id} \"<words>\"\n  \
          {hex} meetings show {id} --from <mm:ss> --to <mm:ss> --md\n"
     );
     match recording {
@@ -1232,14 +1267,13 @@ pub(super) fn agent_prompt(hex: &str, id: &str, title: &str, recording: Option<u
 
 /// The recording capsule's window. On Windows it is the size of what it
 /// draws: the resting pill (as wide as the open panel while it says
-/// `noticed`), then the open panel. Elsewhere it stays at its largest, and
-/// only the `.hit()` pill takes the pointer.
-pub(super) fn recording_window_size(open: bool, shown: Option<&Recording>) -> (f32, f32) {
+/// `noticed`), then the open panel with its foot `open` tall. Elsewhere it
+/// stays at its largest, and only the `.hit()` pill takes the pointer.
+pub(super) fn recording_window_size(open: Option<f32>, shown: Option<&Recording>) -> (f32, f32) {
     if cfg!(target_os = "windows") {
-        if open {
-            open_window(shown)
-        } else {
-            rest_window(shown)
+        match open {
+            Some(foot) => open_window(shown, foot),
+            None => rest_window(shown),
         }
     } else {
         RECORDING_WINDOW
@@ -1247,19 +1281,19 @@ pub(super) fn recording_window_size(open: bool, shown: Option<&Recording>) -> (f
 }
 
 /// The window a resting recording draws: the pill and the inset around it.
-fn rest_window(shown: Option<&Recording>) -> (f32, f32) {
+pub(super) fn rest_window(shown: Option<&Recording>) -> (f32, f32) {
     (
         shown.map_or(REST_WIDTH, rest_width) + 2. * CAPSULE_INSET,
         REST_HEIGHT + 2. * CAPSULE_INSET,
     )
 }
 
-/// The window an open recording draws: the open panel, its inset, and room
-/// for the notice when it says anything.
-fn open_window(shown: Option<&Recording>) -> (f32, f32) {
+/// The window an open recording draws: the open panel, its inset, its foot,
+/// and room for the notice when it says anything.
+pub(super) fn open_window(shown: Option<&Recording>, foot: f32) -> (f32, f32) {
     (
         RECORDING_WINDOW.0,
-        open_height_without_notice() + 2. * CAPSULE_INSET + shown.map_or(0., notice_height),
+        open_height_without_notice() + foot + 2. * CAPSULE_INSET + shown.map_or(0., notice_height),
     )
 }
 
@@ -1291,9 +1325,15 @@ pub(super) fn ready_window_size(_: &MeetingManifest) -> (f32, f32) {
 /// is being written, and the two copies.
 #[cfg(target_os = "windows")]
 pub(super) fn ready_window_size(manifest: &MeetingManifest) -> (f32, f32) {
+    ready_body(manifest)
+}
+
+/// What the ready panel draws, on every OS: its header, a summary while there
+/// is one or one is being written, and the two copies, with the inset.
+pub(super) fn ready_body(_manifest: &MeetingManifest) -> (f32, f32) {
     (
         PANEL_WIDTH + 2.0 * CAPSULE_INSET,
-        ready_height(manifest).max(open_height_without_notice()) + 2.0 * CAPSULE_INSET,
+        ready_height().max(open_height_without_notice()) + 2.0 * CAPSULE_INSET,
     )
 }
 
@@ -1383,7 +1423,10 @@ impl Capsule {
                 hovered,
                 stopping,
                 ..
-            } => Some(recording_window_size(*hovered || *stopping, Some(shown))),
+            } => Some(recording_window_size(
+                (*hovered || *stopping).then(|| foot_height(self)),
+                Some(shown),
+            )),
             State::Finalizing { .. } => Some(finalizing_window_size()),
             State::Ready { manifest, .. } => Some(ready_window_size(manifest)),
             _ => None,
@@ -1399,8 +1442,9 @@ mod tests {
         rest_window(None)
     }
 
+    /// Open before the call has words: the plain link is its foot.
     fn open() -> (f32, f32) {
-        open_window(None)
+        open_window(None, peek::LINK_FOOT)
     }
 
     fn noticed() -> Recording {
@@ -1415,16 +1459,18 @@ mod tests {
 
     #[test]
     fn the_resting_window_is_the_pill_and_the_open_one_the_panel() {
-        // The 168 pt pill (its field, the red dot, and the time) and its inset.
-        assert_eq!(rest(), (176., 44.));
-        assert_eq!(open(), (260., 186.));
+        // The 150 pt pill (its field and the time) and its inset.
+        assert_eq!(rest(), (158., 44.));
+        assert_eq!(open(), (260., 184.));
+        // With words, the foot is their last lines.
+        assert_eq!(open_window(None, peek::PEEK_FOOT), (260., 216.));
         // The discard question fits inside the open window.
         assert!(CONFIRM_HEIGHT + 2. * CAPSULE_INSET <= open().1);
         // A notice widens the resting pill to the panel, and adds its line
         // to the open one.
         let noticed = noticed();
         assert_eq!(rest_window(Some(&noticed)), (260., 44.));
-        assert_eq!(open_window(Some(&noticed)), (260., 206.));
+        assert_eq!(open_window(Some(&noticed), peek::LINK_FOOT), (260., 204.));
     }
 
     #[test]
@@ -1460,7 +1506,7 @@ mod tests {
     fn a_window_that_grows_one_axis_and_shrinks_the_other_waits_for_rest() {
         let mut fit = WindowFit::default();
         let noticed = noticed();
-        let open_noticed = open_window(Some(&noticed));
+        let open_noticed = open_window(Some(&noticed), peek::LINK_FOOT);
         fit.next(open_noticed, false);
         // The notice line goes: narrower in height, the same width.
         assert_eq!(fit.next(open(), false), None);
