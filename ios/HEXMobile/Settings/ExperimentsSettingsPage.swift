@@ -275,9 +275,17 @@ struct ExperimentsSettingsPage: View {
 
         SettingsCard {
             SettingsToggleRow(
-                title: String(localized: "Comma and period keys"),
-                detail: String(localized: "Comma and period beside the space bar"),
-                isOn: keyboardBinding(\.commaPeriodKeys)
+                title: String(localized: "Comma key"),
+                detail: String(localized: "Comma left of the space bar"),
+                isOn: keyboardBinding(\.commaKey)
+            )
+
+            SettingsDivider()
+
+            SettingsToggleRow(
+                title: String(localized: "Period key"),
+                detail: String(localized: "Period right of the space bar"),
+                isOn: keyboardBinding(\.periodKey)
             )
 
             SettingsDivider()

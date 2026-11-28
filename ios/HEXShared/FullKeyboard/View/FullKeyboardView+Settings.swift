@@ -72,7 +72,7 @@ extension FullKeyboardView {
         plane.setNeedsDisplay()
     }
 
-    /// Settings › Labs › Comma and period keys: a comma and a period join the space bar
+    /// Settings › Labs › Comma key and Period key: a comma, a period or both join the space bar
     /// on an iPhone's letters page in a text field. No row changes height, so the host is asked
     /// for nothing.
     func syncCommaPeriodKeys() {

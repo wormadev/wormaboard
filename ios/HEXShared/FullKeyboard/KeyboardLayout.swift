@@ -622,7 +622,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
     /// them, an iPad, and Dvorak letters with Dvorak punctuation, which puts them on row 1). True
     /// even where the space bar has no room and they are skipped, so a bar too narrow is key for
     /// key the same either way.
-    let commaPeriodKeys: Bool
+    let commaPeriodKeys: CommaPeriodKeys
     /// Where the Hex key sits: Settings › Keyboard › Hex key picks the strip's trailing
     /// (Right) or leading (Left) end.
     let hexPlacement: HexKeyPlacement
@@ -652,7 +652,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         numberRow: Bool = false,
         joinsUnfoldedKeyboard: Bool = false,
         dvorakPunctuation: Bool = false,
-        commaPeriodKeys: Bool = false,
+        commaPeriodKeys: CommaPeriodKeys = [],
         availableHeight: CGFloat? = nil
     ) {
         self.width = width
@@ -676,8 +676,8 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         self.dvorakPunctuation = dvorakPunctuation && pad?.isDocked != true && letters == .dvorak
         // An iPhone's letters page in a text field only (not web search, whose `.` is Apple's),
         // and not where Dvorak punctuation already puts comma and period on row 1.
-        self.commaPeriodKeys = commaPeriodKeys && pad == nil && layer == .letters && field == .text
-            && !self.dvorakPunctuation
+        self.commaPeriodKeys = pad == nil && layer == .letters && field == .text && !self.dvorakPunctuation
+            ? commaPeriodKeys : []
         let innerWidth = width - 2 * self.horizontalInset
         var metrics = KeyboardMetrics.for(
             orientation, innerWidth: innerWidth, posture: posture, windowInset: windowInset, phoneSize: phoneSize, pad: pad,
@@ -992,7 +992,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         hexPlacement placement: HexKeyPlacement,
         joinedUnfoldedWide: Bool,
         dvorakPunctuation: Bool,
-        commaPeriodKeys: Bool
+        commaPeriodKeys: CommaPeriodKeys
     ) -> [KeyboardKey] {
         let innerWidth = width - 2 * inset
         let rows = characterRows(for: layer, language: language, letters: letters, numberRow: m.numberRowHeight > 0)
@@ -1245,7 +1245,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         // Settings › Labs › Comma and period keys: a comma just left of the space bar and
         // a period just right of it, taking their width from it, where the bar still holds a
         // letter-wide key and a space besides both.
-        if commaPeriodKeys { Self.addCommaPeriodKeys(to: &drawn, keyWidth: referenceW, gap: m.gap) }
+        if !commaPeriodKeys.isEmpty { Self.addCommaPeriodKeys(commaPeriodKeys, to: &drawn, keyWidth: referenceW, gap: m.gap) }
 
         // Touch targets: split every gap down the middle; outer keys reach the edges, and row 1
         // the gap under the strip (or the strip's bottom band).
@@ -1341,7 +1341,7 @@ extension KeyboardLayout {
         letters: KeyboardLetterLayout = .own,
         hexPlacement placement: HexKeyPlacement,
         dvorakPunctuation: Bool = false,
-        commaPeriodKeys: Bool = false
+        commaPeriodKeys: CommaPeriodKeys = []
     ) -> (keys: [KeyboardKey], split: SplitGeometry) {
         typealias G = SplitGeometry
         // Dvorak splits like the other layouts, delete ending row 3 (Apple's split Dvorak unobserved).
@@ -1461,7 +1461,7 @@ extension KeyboardLayout {
         // Settings › Labs › Comma and period keys: a comma just left of the left half's
         // space bar and a period just right of the right half's, taking their width from the
         // bars, where each still holds a letter-wide key and a space besides it.
-        if commaPeriodKeys { Self.addSplitCommaPeriodKeys(to: &drawn, keyWidth: G.keyWidth, gap: G.gap) }
+        if !commaPeriodKeys.isEmpty { Self.addSplitCommaPeriodKeys(commaPeriodKeys, to: &drawn, keyWidth: G.keyWidth, gap: G.gap) }
 
         // Touch targets: each half tiles from its side to half a gap past its inner key; the
         // middle between the halves is no key's.

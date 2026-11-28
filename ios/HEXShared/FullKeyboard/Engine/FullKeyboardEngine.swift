@@ -163,10 +163,10 @@ final class FullKeyboardEngine {
     var dvorakPunctuation = false {
         didSet { if dvorakPunctuation != oldValue { rebuildLayout(cause: "dvorak_punctuation") } }
     }
-    /// Settings › Labs › Comma and period keys (off by default): a comma left of the
+    /// Settings › Labs › Comma key and Period key (each off by default): a comma left of the
     /// space bar and a period right of it on an iPhone's letters page in a text field, unless
     /// Dvorak punctuation already puts them on row 1.
-    var commaPeriodKeys = false {
+    var commaPeriodKeys: CommaPeriodKeys = [] {
         didSet { if commaPeriodKeys != oldValue { rebuildLayout(cause: "comma_period_keys") } }
     }
     /// Settings › Labs › Quick accents (off by default): a held letter's callout opens

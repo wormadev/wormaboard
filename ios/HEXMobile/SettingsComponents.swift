@@ -338,7 +338,8 @@ enum SettingsSnapshotFixture {
         keyboard.domainHolds = on
         keyboard.manageAutocorrectRules = on
         if scene.contains("-rules") { seedAutocorrectRules() }
-        keyboard.commaPeriodKeys = on
+        keyboard.commaKey = on
+        keyboard.periodKey = on
         keyboard.quickAccents = on
         keyboard.emojiShortcodes = on
         keyboard.emojiLettersUnderEmojiKey = on

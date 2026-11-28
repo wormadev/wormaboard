@@ -66,13 +66,13 @@ list starts at the top. The pages, one file each in `HEXMobile/Settings/`
   **Languages**: Hinglish (Hindi in Latin letters), Greeklish (Greek in Latin letters),
   Korean keyboard (두벌식), Swipe typing in more languages and German spatial autocorrect
   (greyed, its value kept, unless Autocorrect and Spatial autocorrect are on); **Keyboard
-  layout**: Comma and period keys, Dvorak punctuation keys, Quick accents, ABC under the
+  layout**: Comma key, Period key, Dvorak punctuation keys, Quick accents, ABC under the
   emoji key, Key colors (its Color menu below the switch while it's on) and Join the
   keyboard when unfolded (only on a foldable iPhone, `FullKeyboardView.isFoldable`);
   **Typing**: Adaptive touch (its status and Reset touch learning below the switch),
   Two-thumb selection, Delete swiped words letter by letter, Hide word suggestions, Emoji
   shortcodes, Typing configs ([typing-configs.md](typing-configs.md); a config opened while
-  it's off opens this page at it) and Learn each language separately; **WormaDev Experiments**: Arabic keyboard, Clipboard history, Symbols on held keys, Domains on held period, Manage autocorrect rules ([keyboard.md](keyboard.md#learn-how-i-type-settings--privacy--learn-how-i-type)), GIFs (KLIPY search; disabled in a build without a key) and New dictation key (its shortcuts, one switch each, below it while it's on). 22 switches, 21 on an iPhone that doesn't fold, plus WormaDev's seven.
+  it's off opens this page at it) and Learn each language separately; **WormaDev Experiments**: Arabic keyboard, Clipboard history, Symbols on held keys, Domains on held period, Manage autocorrect rules ([keyboard.md](keyboard.md#learn-how-i-type-settings--privacy--learn-how-i-type)), GIFs (KLIPY search; disabled in a build without a key) and New dictation key (its shortcuts, one switch each, below it while it's on). 23 switches, 22 on an iPhone that doesn't fold, plus WormaDev's seven.
   Last, **Send feedback**, for testers to say how an experiment went (only with a report key).
 
 Simulator scenes: `--snap-state settings-home` (ready), `settings-whats-new` (Home with What's new open), `setup` (keyboard
