@@ -25,7 +25,7 @@ DENY_LINE = re.compile(r"\.label = |BackgroundAssertion\(name:|log\.write\(|Keyb
 # Literals naming Hex for Mac or the website stay as they are. Matched against the literal's text.
 DENY_TEXT = re.compile(r"\bMac\b|anoma\.ly|\bdesktop\b|opens Hex$|<script>")
 # Test files whose "Hex" is data (a vocabulary word), not the app's name.
-DENY_TEST_FILES = {"CustomVocabularyTests.swift", "DictationLearningTests.swift"}
+DENY_TEST_FILES = {"CustomVocabularyTests.swift", "DictationLearningTests.swift", "FullKeyboardEngineTests+AdaptiveTouch.swift"}
 # Whole literals reworded instead, where the longer name would overflow (the strip's 40 characters).
 REWORD = {"iOS 18 translates only with Hex open": "On iOS 18, open WormaBoard to translate"}
 
