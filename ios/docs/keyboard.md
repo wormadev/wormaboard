@@ -645,17 +645,22 @@ black box): ض ص ق ف غ ع ه خ ح ج, ش س ي ب ل ا ت ن م ك, and ظ
 one column wide, with the same long presses. Apple's third, Arabic-With-QWERTY, isn't offered.
 Apple's tashkeel key (the harakat on a held key by the space bar) has no place on Hex's
 bottom row and isn't offered; the Duo's split keyboard keeps its shift key. Suggestions,
-autocorrect and Swipe typing read `HEXKeyboard/TypingModel/ar.hextm`, 150,000 words and
-265,145 word pairs from three Leipzig Corpora Collection corpora (Arabic news 2020 and 2022,
-Wikipedia 2021, a million sentences each; CC BY 4.0, see Acknowledgements), built by
+autocorrect and Swipe typing read `HEXKeyboard/TypingModel/ar.hextm`, 150,066 words and
+271,947 word pairs from three Leipzig Corpora Collection corpora (Arabic news 2020 and 2022,
+Wikipedia 2021, a million sentences each; CC BY 4.0, see Acknowledgements) and as many words
+again of OpenSubtitles 2018 Arabic, plus the Kuwaiti and Gulf chat words in
+`scripts/ar-gulf-words.tsv` (شلونك, شنو, هالحين, يبيله: the corpora have them thinly or not at
+all), picked by hand and weighted by the larger of their share of Twitter Gulf Arabic dialect
+2018-2020 (CC BY 4.0) and their wordfreq 3.1.1 frequency, built by
 `scripts/build-arabic-typing-model.py`: tashkeel, the superscript alef and tatweel are
 dropped in the counts and in every lookup (`ArabicTyping.lookupForm`), while hamza forms, ة
 and ه, and ى and ي stay distinct letters, since they make other words (على and علي). The
 decoder reads أ إ آ from ا, ؤ from و and ئ from ي as accented letters (their base by NFD),
 so a bare alef can become أ where the bare spelling isn't common itself ("انا" stays). The
 corpora are news and encyclopaedia text: everyday words are in (أنا, شكرا, كيف, حبيبي,
-بكرة), dialect spellings thinly. Clean swipes through the model's 300 commonest words of two
-or more letters read as the word first 290 times and among the three readings all 300
+بكرة), other dialects' spellings thinly. Clean swipes through the model's 300 commonest words
+of two or more letters read as the word first 283 times (the same 17 misses as before the Gulf
+words, mostly a bare alef read as أ or إ) and among the three readings all 300
 (`testCommonArabicWordsDecodeFromCleanSwipes`, iPhone 17 Pro simulator, iOS 26.4). The
 iPhone's own Arabic dictionary backs autocorrect's "is it a word" (`UITextChecker` lists
 `ar`), though the simulator's fails to load ("Lexicon creation for ar failed"), so the tap

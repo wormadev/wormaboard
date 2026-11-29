@@ -160,6 +160,18 @@ struct AcknowledgementsView: View {
             LREC 2016.
             """
         ),
+        Entry(
+            title: "Twitter Gulf Arabic dialect",
+            body: """
+            The Arabic keyboard's Kuwaiti and Gulf chat words take their frequencies from \
+            Twitter Gulf Arabic dialect 2018-2020 by Ahmed Sabir \
+            (huggingface.co/datasets/AhmedSSabir/Gulf-Arabic-Tweets-2018-2020), licensed under \
+            Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0), and from \
+            wordfreq 3.1.1 by Robyn Speer (github.com/rspeer/wordfreq), whose data is licensed \
+            under Creative Commons Attribution-ShareAlike 4.0 \
+            (creativecommons.org/licenses/by-sa/4.0).
+            """
+        ),
     ]
 
     /// The entries the app shows: Polish's once the keyboard bundles its model (`pl.hextm`).

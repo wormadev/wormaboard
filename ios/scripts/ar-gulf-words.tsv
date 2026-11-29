@@ -1,0 +1,112 @@
+# Kuwaiti and Gulf chat words for the Arabic typing model (build-arabic-typing-model.py),
+# which its news, Wikipedia and subtitle corpora barely have. Picked by hand for WormaBoard,
+# spelled as written online (ج for چ: the model has no Persian letters). Each line:
+# word<TAB>tweets<TAB>wordfreq. tweets: how often the word appears among the 2,538,560 Arabic
+# words of Twitter Gulf Arabic dialect 2018-2020 (A. Sabir, huggingface.co/datasets/AhmedSSabir/
+# Gulf-Arabic-Tweets-2018-2020, revision b549bc3, CC BY 4.0; its cleaning writes ة as ه, ى as
+# ي and drops hamza, so words with those letters count 0 there). wordfreq: its share of all
+# words in wordfreq 3.1.1's Arabic list (`wordfreq.word_frequency(word, "ar")`; R. Speer,
+# github.com/rspeer/wordfreq, data CC BY-SA 4.0). The model takes the larger share: how often
+# Gulf speakers write it, or Arabic at large where the tweets have too few.
+شلونك	7	1.02e-07
+شلونج	0	2.09e-08
+شلونكم	1	1.26e-07
+شلون	77	3.98e-06
+اشلون	11	1.58e-07
+شنو	190	7.08e-06
+شنهو	1	3.89e-08
+شنهي	9	2.29e-08
+شفيك	2	5.25e-08
+شفيج	0	1.74e-08
+شفيه	2	4.57e-08
+شصار	3	3.16e-08
+شكو	9	2.29e-07
+شخبارك	0	4.9e-08
+شخباركم	1	5.75e-08
+شسوي	5	1.02e-07
+شتسوي	24	2.69e-08
+وايد	34	8.71e-06
+واجد	28	1.23e-06
+هالحين	3	7.08e-08
+هالشي	22	2.14e-06
+هالمرة	0	1.74e-07
+هاليوم	1	1.05e-06
+يبيله	9	8.71e-08
+يبيلها	1	4.07e-08
+يبيلك	0	2.82e-08
+يبي	102	1.45e-06
+تبي	139	3.09e-06
+نبي	130	1.86e-05
+يبون	26	2.88e-07
+ابيج	0	1.45e-08
+ابغى	0	7.41e-07
+جذي	20	3.02e-07
+كذي	0	8.32e-08
+عيل	11	1.35e-06
+ماكو	71	2.95e-06
+اكو	39	6.92e-07
+منو	77	5.01e-06
+ليش	406	1.58e-05
+وين	400	2.29e-05
+صج	20	2.57e-07
+باجر	15	3.31e-07
+باكر	4	5.89e-06
+بعدين	153	1.07e-05
+توه	21	3.89e-07
+هني	15	2.88e-06
+هذاك	9	4.47e-07
+هذيك	2	1.26e-07
+هاذي	39	1.15e-06
+هذي	626	9.77e-06
+ابوي	35	1.95e-06
+يمه	26	8.51e-07
+يبه	5	2.63e-07
+ياخي	125	3.09e-06
+يبا	10	1.41e-07
+خوي	4	1.7e-06
+ابشر	71	4.17e-07
+ابشري	10	9.77e-08
+تامرين	1	1.82e-08
+مشكور	14	3.16e-06
+عساك	10	2.63e-06
+عساكم	34	2.51e-07
+يعافيك	14	1.91e-07
+اهلين	4	1.86e-07
+هلابك	2	2.19e-08
+سلامات	35	1.78e-06
+حياك	32	7.08e-07
+حياج	1	1.7e-08
+حياكم	38	5.25e-07
+عادي	265	5.25e-05
+ماعليه	10	4.68e-07
+مافي	283	1.26e-05
+شوي	169	1.2e-05
+شوية	0	1.48e-05
+بس	2200	0.000102
+خلاص	197	9.77e-06
+اشوفك	19	3.63e-07
+اشوفج	2	1.32e-08
+نشوفك	10	1.62e-07
+يالله	157	5.89e-06
+يلا	88	1.07e-05
+خلني	4	2.57e-07
+خلنا	9	3.63e-07
+خله	21	2.63e-07
+مادري	40	9.55e-07
+قاعد	146	5.62e-06
+ياهل	13	1.62e-07
+يهال	0	4.27e-08
+حريم	10	4.9e-06
+عيال	83	4.9e-06
+ديوانية	0	7.94e-07
+فريج	2	2e-06
+زعلان	26	2.29e-06
+زعلانة	0	2.14e-07
+مستانس	7	5.62e-08
+مستانسة	0	1.45e-08
+وناسة	0	4.47e-07
+غشمرة	0	3.16e-08
+طفشان	3	6.61e-08
+طفشانة	0	3.31e-08
+طفش	10	8.91e-08
+ربعي	10	1.07e-06

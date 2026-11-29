@@ -19,6 +19,11 @@ forms (أ إ آ ؤ ئ ء), ة and ه, and ى and ي stay distinct letters: they 
 ا, ؤ from و and ئ from ي as accented letters (the writer's base codes, by NFD). A token with
 any other character (Latin, digits, Persian letters) is no word and breaks word pairs, as
 punctuation does. One-letter words other than و are left out (abbreviations: م for ميلادي).
+
+Gulf words: news and subtitles barely have Kuwaiti and Gulf speech ("شلونك" not at all), so
+the words in ar-gulf-words.tsv beside this script join the model with the larger of their
+share of a Gulf tweet corpus and their wordfreq frequency (a corpus's own count only makes
+one commoner).
 """
 import collections, importlib, os, re, subprocess, sys, tarfile, unicodedata
 
@@ -36,6 +41,8 @@ MARKS = re.compile("[\u0640\u064B-\u065F\u0670]")
 PUNCTUATION = "\\.,;:!?\"'()\\[\\]{}«»،؛؟…\\-–—/"
 TOKENS = re.compile(f"[^\\s{PUNCTUATION}]+|[{PUNCTUATION}]")
 WORD = re.compile("[\u0621-\u063A\u0641-\u064A]{1,24}")
+GULF_WORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ar-gulf-words.tsv")
+GULF_TWEET_WORDS = 2_538_560
 
 
 def words(sentence):
@@ -43,6 +50,15 @@ def words(sentence):
     text = MARKS.sub("", unicodedata.normalize("NFC", sentence))
     for token in TOKENS.findall(text):
         yield token if WORD.fullmatch(token) and (len(token) > 1 or token == "و") else None
+
+
+def gulf_words():
+    """GULF_WORDS' words and their frequencies."""
+    for line in open(GULF_WORDS, encoding="utf-8"):
+        if line.strip() and not line.startswith("#"):
+            word, tweets, frequency = line.rstrip("\n").split("\t")
+            assert WORD.fullmatch(word), word
+            yield word, max(int(tweets) / GULF_TWEET_WORDS, float(frequency))
 
 
 def news(work):
@@ -93,6 +109,8 @@ def main(work, out_path):
                 counts[w] += 1
     ranked = sorted((w for w, c in counts.items() if c >= MIN_WORD), key=lambda w: (-counts[w], w))
     vocab = {w: counts[w] for w in ranked[:MAX_WORDS]}
+    for w, p in gulf_words():
+        vocab[w] = max(vocab.get(w, 0), counts[w], round(total * p))
     index = {w: i for i, w in enumerate(vocab)}
     n = len(vocab)
     pair_counts = collections.Counter()
