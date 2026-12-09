@@ -105,6 +105,7 @@ struct OnboardingModel: Equatable {
 struct OnboardingView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let dictation: DictationController
     let monitor: KeyboardSetupMonitor
     let keyboardSpeech: KeyboardSpeechPreparation
@@ -118,7 +119,7 @@ struct OnboardingView: View {
         let english = SpeechModelUnavailable.interfaceName("en-US")
         if fixture == .failed {
             var model = OnboardingModel(
-                stage: .failed(String(localized: "WormaBoard couldn't download the speech model. Check your connection and try again.")),
+                stage: .failed(String(localized: "Hex couldn't download the speech model. Check your connection and try again.")),
                 language: english
             )
             // `--keyboard-dictates`: only Hex's own model failed, the keyboard has Apple's.
@@ -137,6 +138,14 @@ struct OnboardingView: View {
 
     private var model: OnboardingModel {
         fixtureModel ?? OnboardingModel(dictation: dictation, keyboard: keyboardSpeech)
+    }
+
+    /// The practice step's field matches the keyboard under it in a wide window, so its column
+    /// takes the whole safe area; every other page keeps the column.
+    private var columnWidth: CGFloat? {
+        page == .practice
+            ? HexLayout.practiceColumn(for: sizeClass)
+            : HexLayout.column(for: sizeClass)
     }
 
     var body: some View {
@@ -179,8 +188,8 @@ struct OnboardingView: View {
                 EmptyView()
             }
         }
-        .frame(maxWidth: 500)
-        .padding(.horizontal, 20)
+        .frame(maxWidth: columnWidth)
+        .padding(.horizontal, HexTheme.pageMargin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.onboardingPillSpace, reduceMotion ? nil : pillSpace)
         .task {
@@ -298,14 +307,14 @@ private struct OnboardingSetupPage: View {
                 HexMarkView(size: 56)
                     .padding(.bottom, 10)
                     .onboardingStagger(0)
-                OnboardingTitle("Setting up WormaBoard")
+                OnboardingTitle("Setting up Hex")
                     .onboardingStagger(1)
                 HStack(spacing: 6) {
                     Text(model.isReady ? "Ready" : model.downloads ? "Downloading" : "Preparing")
                     OnboardingLanguageCapsule(language: model.language)
                     Text("speech model")
                 }
-                .font(.system(size: 15))
+                .font(.body)
                 .foregroundStyle(HexTheme.textMuted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -358,9 +367,9 @@ private struct OnboardingDemoPage: View {
         VStack(spacing: 0) {
             OnboardingTopBar(model: model, onSkip: onNext)
             VStack(spacing: 10) {
-                OnboardingTitle("With WormaBoard")
-                Text("Tap the WormaBoard key and say it.")
-                    .font(.system(size: 15))
+                OnboardingTitle("With Hex")
+                Text("Tap the Hex key and say it.")
+                    .font(.body)
                     .foregroundStyle(HexTheme.textMuted)
             }
             .padding(.top, 12)
@@ -378,12 +387,12 @@ private struct OnboardingDemoPage: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 Text(verbatim: "S")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(HexTheme.textBase)
                     .frame(width: 30, height: 30)
                     .background(Color.white.opacity(0.12), in: Circle())
                 Text(verbatim: "Sam")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(HexTheme.textBase)
                 Spacer()
             }
@@ -403,7 +412,7 @@ private struct OnboardingDemoPage: View {
                         Text(typed).foregroundStyle(HexTheme.textBase)
                     }
                 }
-                .font(.system(size: 15))
+                .font(.body)
                 .lineLimit(1)
                 Spacer(minLength: 8)
                 // The Hex key, lit while it listens.
@@ -427,7 +436,7 @@ private struct OnboardingDemoPage: View {
         HStack {
             if mine { Spacer(minLength: 40) }
             Text(text)
-                .font(.system(size: 15))
+                .font(.body)
                 .foregroundStyle(mine ? HexTheme.textContrast : HexTheme.textBase)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -493,9 +502,9 @@ private struct OnboardingPermissionsPage: View {
             OnboardingTopBar(model: model, onSkip: nil)
             Spacer(minLength: 16)
             VStack(spacing: 10) {
-                OnboardingTitle("Let WormaBoard hear you")
-                Text("WormaBoard listens only after you tap the WormaBoard key.")
-                    .font(.system(size: 15))
+                OnboardingTitle("Let Hex hear you")
+                Text("Hex listens only after you tap the Hex key.")
+                    .font(.body)
                     .foregroundStyle(HexTheme.textMuted)
                     .multilineTextAlignment(.center)
             }
@@ -520,7 +529,7 @@ private struct OnboardingPermissionsPage: View {
                 Rectangle().fill(HexTheme.borderWeak).frame(height: 0.5)
                 OnboardingPermissionRow(
                     icon: "keyboard",
-                    title: "WormaBoard Keyboard",
+                    title: "Hex Keyboard",
                     detail: "With Full Access",
                     done: keyboardDone,
                     actionTitle: "Open Settings"
@@ -533,7 +542,7 @@ private struct OnboardingPermissionsPage: View {
             .onboardingStagger(2)
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Keyboards  ›  WormaBoard Keyboard  ›  Allow Full Access")
+                Text("Keyboards  ›  Hex Keyboard  ›  Allow Full Access")
                 Button {
                     withAnimation(HexMotion.reducedFade) { showsKeyboardFallback.toggle() }
                 } label: {
@@ -542,11 +551,11 @@ private struct OnboardingPermissionsPage: View {
                 }
                 .buttonStyle(.plain)
                 if showsKeyboardFallback {
-                    Text("General  ›  Keyboard  ›  Keyboards  ›  Add New Keyboard  ›  WormaBoard")
+                    Text("General  ›  Keyboard  ›  Keyboards  ›  Add New Keyboard  ›  Hex")
                         .transition(.opacity)
                 }
             }
-            .font(.system(size: 13))
+            .font(.subheadline)
             .foregroundStyle(HexTheme.textMuted)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
@@ -618,7 +627,7 @@ struct OnboardingModelWait: View {
             } else {
                 OnboardingTitle("Almost ready")
                 Text("Getting the speech model ready.")
-                    .font(.system(size: 15))
+                    .font(.body)
                     .foregroundStyle(HexTheme.textMuted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -641,7 +650,7 @@ struct OnboardingModelWait: View {
                         Text(model.fraction, format: .percent.precision(.fractionLength(0)))
                             .monospacedDigit()
                     }
-                    .font(.system(size: 13))
+                    .font(.subheadline)
                     .foregroundStyle(HexTheme.textMuted)
                 }
                 .frame(maxWidth: 260)
@@ -652,9 +661,9 @@ struct OnboardingModelWait: View {
                 VStack(spacing: 6) {
                     OnboardingQuietButton(title: "Continue without a model", action: onWithoutModel)
                     Text(model.keyboardDictates
-                        ? "The WormaBoard keyboard dictates with Apple's speech recognition until it downloads."
+                        ? "The Hex keyboard dictates with Apple's speech recognition until it downloads."
                         : model.downloads ? "Dictation won't work until the speech model downloads." : "Dictation won't work until speech recognition is ready.")
-                        .font(.system(size: 13))
+                        .font(.subheadline)
                         .foregroundStyle(HexTheme.textFaint)
                         .multilineTextAlignment(.center)
                 }
@@ -731,11 +740,11 @@ private struct OnboardingPracticePage: View {
                     HStack(alignment: .center, spacing: 10) {
                         if complete {
                             Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 24, weight: .medium))
+                                .font(.title2.weight(.medium))
                                 .foregroundStyle(HexTheme.success)
                                 .transition(.opacity.combined(with: .scale(scale: 0.9)))
                         }
-                        OnboardingTitle(complete ? "That's WormaBoard" : "Your turn")
+                        OnboardingTitle(complete ? "That's Hex" : "Your turn")
                             .contentTransition(.opacity)
                     }
                     .onboardingStagger(1)
@@ -744,17 +753,17 @@ private struct OnboardingPracticePage: View {
                         if complete {
                             Text("It types wherever your cursor is, in any app.")
                         } else {
-                            Text("Switch to WormaBoard with \(Image(systemName: "globe")), then tap the WormaBoard key.")
+                            Text("Switch to Hex with \(Image(systemName: "globe")), then tap the Hex key.")
                         }
                     }
-                    .font(.system(size: 15))
+                    .font(.body)
                     .foregroundStyle(HexTheme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, -8)
                     .onboardingStagger(2)
 
                     TextField("Say anything…", text: $text, axis: .vertical)
-                        .font(.system(size: 17))
+                        .font(.body)
                         .foregroundStyle(HexTheme.textBase)
                         .focused($fieldFocused)
                         .lineLimit(2...5)
@@ -764,18 +773,18 @@ private struct OnboardingPracticePage: View {
                         .onboardingStagger(3)
 
                     if heardNothing && !complete {
-                        practiceNote(icon: "waveform", Text("WormaBoard didn't hear any words. Try speaking louder."))
+                        practiceNote(icon: "waveform", Text("Hex didn't hear any words. Try speaking louder."))
                     }
 
                     if otherInput && !complete && monitor.fullAccessOn {
                         practiceNote(
                             icon: "hand.raised",
-                            Text("That wasn't WormaBoard. Tap the WormaBoard key on the WormaBoard keyboard.")
+                            Text("That wasn't Hex. Tap the Hex key on the Hex keyboard.")
                         )
                     } else if hexKeyboardMissing && !complete {
                         practiceNote(
                             icon: "keyboard",
-                            Text("Don't see the WormaBoard key? Tap \(Image(systemName: "globe")) until the WormaBoard keyboard appears.")
+                            Text("Don't see the Hex key? Tap \(Image(systemName: "globe")) until the Hex keyboard appears.")
                         )
                     }
 
@@ -909,11 +918,11 @@ private struct OnboardingPracticePage: View {
     private func practiceNote(icon: String, _ text: Text) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .medium))
+                .font(.subheadline.weight(.medium))
                 .padding(.top, 1)
             text
         }
-        .font(.system(size: 13))
+        .font(.subheadline)
         .foregroundStyle(HexTheme.textMuted)
         .padding(.horizontal, 4)
         .transition(.opacity)
@@ -929,11 +938,11 @@ private struct OnboardingPracticePage: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.circle.fill")
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.body.weight(.medium))
                     .foregroundStyle(HexTheme.warmMic)
                     .padding(.top, 1)
                 Text("Turn on Allow Full Access")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.body.weight(.medium))
                     .foregroundStyle(HexTheme.textBase)
             }
             .accessibilityElement(children: .combine)
@@ -1005,9 +1014,9 @@ private struct OnboardingReadyPage: View {
                             HexMarkView(size: 56)
                                 .padding(.bottom, 10)
                         }
-                        OnboardingTitle(left == .nothing ? "WormaBoard is ready" : "Almost ready")
+                        OnboardingTitle(left == .nothing ? "Hex is ready" : "Almost ready")
                         subtitle
-                            .font(.system(size: 15))
+                            .font(.body)
                             .foregroundStyle(HexTheme.textMuted)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1026,7 +1035,7 @@ private struct OnboardingReadyPage: View {
                     .padding(.bottom, 8)
                     .onboardingStagger(2)
             }
-            OnboardingPrimaryButton(title: "Start using WormaBoard", action: onStart)
+            OnboardingPrimaryButton(title: "Start using Hex", action: onStart)
                 .padding(.bottom, 12)
                 .onboardingStagger(3)
         }
@@ -1035,10 +1044,10 @@ private struct OnboardingReadyPage: View {
     @ViewBuilder
     private var subtitle: some View {
         switch left {
-        case .nothing, .model: Text("Tap the WormaBoard key in any app to talk.")
+        case .nothing, .model: Text("Tap the Hex key in any app to talk.")
         case .microphone: Text("Allow the microphone in Settings.")
-        case .keyboard: Text("Add the WormaBoard keyboard in Settings.")
-        case .fullAccess: Text("Use the WormaBoard keyboard once to finish.")
+        case .keyboard: Text("Add the Hex keyboard in Settings.")
+        case .fullAccess: Text("Use the Hex keyboard once to finish.")
         }
     }
 }

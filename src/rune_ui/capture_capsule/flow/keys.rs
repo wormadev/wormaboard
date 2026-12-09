@@ -19,10 +19,27 @@ impl Flow {
         self.shortcut_pastes = on;
     }
 
+    /// Whether a finished capture opens its top sessions for the arrow keys;
+    /// read from Labs › Arrow keys pick a session on every poll.
+    pub(crate) fn set_arrow_suggestions(&mut self, on: bool) {
+        self.arrow_suggestions = on;
+    }
+
+    /// The suggestions a newly answered `route` opens with under Labs ›
+    /// Arrow keys pick a session: a guess or recent sessions with rows to
+    /// arrow through. Rules, failures and an empty list open nothing.
+    pub(super) fn arrows_for(&self, route: &Route) -> Option<Open> {
+        (self.arrow_suggestions
+            && matches!(route, Route::Guess { .. } | Route::Nothing { .. })
+            && sections(route) != (&[][..], &[][..]))
+            .then(Open::arrows)
+    }
+
     /// The keys the capsule takes from Hex's tap: the picker's, an open
-    /// list's (Escape only in a list Kit opened or the picker), a compact
-    /// finished capsule's shortcut to open session search, or, with Labs ›
-    /// Shortcut pastes a capture, the shortcut that presses Paste.
+    /// list's (Escape only in a list Kit opened, an Undo reopened, or the
+    /// picker), the `Always…` configurator's Escape, a compact finished
+    /// capsule's shortcut to open session search, or, with Labs › Shortcut
+    /// pastes a capture, the shortcut that presses Paste.
     pub(crate) fn keys(&self) -> Option<crate::capture_host::CapsuleKeys> {
         use crate::capture_host::CapsuleKeys;
         if self.shortcut_pastes_now() {
@@ -37,10 +54,25 @@ impl Flow {
             // Nothing to list; ✕ dismisses, or it
             // leaves by itself.
             Phase::TakenBack { .. } => None,
+            // The `Always…` configurator takes Escape and a click away only:
+            // the capture shortcut still starts a new capture.
+            Phase::Sent(Sent {
+                always: Some(_), ..
+            })
+            | Phase::Routed(Routed {
+                always: Some(_), ..
+            }) => Some(CapsuleKeys::Popover),
             Phase::Routed(Routed {
-                open: Some(open), ..
+                open: Some(open),
+                taken_back,
+                ..
             }) => Some(if open.typing {
                 CapsuleKeys::List
+            } else if open.arrows {
+                CapsuleKeys::Arrows { search: self.aimed }
+            } else if *taken_back {
+                // An Undo reopened these: Escape folds them back.
+                CapsuleKeys::SuggestFold { search: self.aimed }
             } else {
                 CapsuleKeys::Suggest {
                     cycle: false,
@@ -52,14 +84,6 @@ impl Flow {
                 search: false,
             }),
             Phase::Queued { .. } => Some(CapsuleKeys::Suggest {
-                cycle: false,
-                search: false,
-            }),
-            // While the `Always…` configurator is open, listen for clicks away
-            // without taking keys from the app in front.
-            Phase::Sent(Sent {
-                always: Some(_), ..
-            }) => Some(CapsuleKeys::Suggest {
                 cycle: false,
                 search: false,
             }),
@@ -106,6 +130,63 @@ mod tests {
     }
 
     #[test]
+    fn the_arrow_keys_work_a_finished_captures_top_sessions() {
+        let answered = |arrows: bool| {
+            let mut flow = written(false, true);
+            flow.set_arrow_suggestions(arrows);
+            flow.input(Input::Routed(suggested()), 0.1);
+            flow
+        };
+        let selected = |flow: &Flow| match flow.pres(0.2) {
+            Pres::Done(done) => done.open.map(|(_, list)| (list.selected, list.arrows)),
+            _ => None,
+        };
+        // Off, the capsule stays compact and takes no arrows.
+        let off = answered(false);
+        assert_eq!(selected(&off), None);
+        assert_eq!(off.keys(), CLAIMED);
+
+        let mut flow = answered(true);
+        assert_eq!(flow.keys(), Some(CapsuleKeys::Arrows { search: false }));
+        assert_eq!(selected(&flow), Some((0, true)), "the best is highlighted");
+        flow.input(Input::Move(1), 0.3);
+        assert_eq!(selected(&flow), Some((1, true)));
+        flow.input(Input::Move(1), 0.3);
+        assert_eq!(selected(&flow), Some((1, true)), "it stops at the last row");
+        let actions = flow.input(Input::Send { always: false }, 0.4);
+        assert!(
+            actions
+                .iter()
+                .any(|action| matches!(action, Action::Send { to, .. } if to == "HOME")),
+            "{actions:?}"
+        );
+
+        // Escape folds the list and gives the keys back; a later answer
+        // doesn't open it again.
+        let mut flow = answered(true);
+        flow.input(Input::Escape, 0.3);
+        assert_eq!(selected(&flow), None);
+        assert_eq!(flow.keys(), CLAIMED);
+        flow.input(Input::Refined(suggested()), 0.5);
+        assert_eq!(selected(&flow), None);
+
+        // A rule's send opens nothing.
+        let mut rule = written(false, true);
+        rule.set_arrow_suggestions(true);
+        rule.input(
+            Input::Routed(Route::Rule {
+                to: Dest::new("SEER", "rule"),
+                suggested: vec![Dest::new("SEER", "rule")],
+                recent: vec![Dest::new("HOME", "yesterday")],
+                site: None,
+                by: AutoSendBy::Rule,
+            }),
+            0.1,
+        );
+        assert_eq!(selected(&rule), None);
+    }
+
+    #[test]
     fn the_capture_shortcut_pastes_while_paste_shows() {
         let clipboard_only = |flow: &mut Flow| {
             flow.input(Input::Routed(Route::Nothing { recent: Vec::new() }), 0.1);
@@ -127,7 +208,8 @@ mod tests {
             );
         };
         let no_routing = |_: &mut Flow| {};
-        let cases: [(&dyn Fn(&mut Flow), bool); 4] = [
+        type Step = dyn Fn(&mut Flow);
+        let cases: [(&Step, bool); 4] = [
             (&no_routing, false),
             (&clipboard_only, true),
             (&with_recent, true),

@@ -105,6 +105,9 @@ pub enum RecognitionControl {
     },
     /// What is recording, for `hex status`.
     CaptureStatus { reply: SyncSender<CaptureSnapshot> },
+    /// Transitions an actively held hold-to-talk dictation into hands-free
+    /// locked mode (Labs › Liquid Glass HUD, macOS).
+    LockActive,
     /// `hex capture` (the `capture` experiment; see `capture_host`).
     #[cfg(hex_capture)]
     ScrawlCapture {
@@ -243,6 +246,7 @@ pub fn listen(
         release.press,
         dictation_worker.engine(),
     )?;
+    release = warm_release.reconcile(&input, release);
     #[cfg(hex_capture)]
     let mut capture_host =
         crate::capture_host::CaptureHost::start(dictation_worker.engine(), &capture_environment);
@@ -289,6 +293,10 @@ pub fn listen(
 
     #[cfg(hex_capture)]
     let mut capture_was_recording = false;
+    let mut was_holding = crate::labs::liquid_glass_hud() && hotkeys.any_holding();
+    if was_holding {
+        indicator.send(DictationIndicatorEvent::Holding(true));
+    }
 
     while !shutdown.load(Ordering::Relaxed) {
         release = warm_release.reconcile(&input, release);
@@ -386,6 +394,16 @@ pub fn listen(
                             pending_jobs: dictation_worker.pending_count(),
                             microphone_unavailable: input.is_recovering(),
                         });
+                    }
+                    RecognitionControl::LockActive => {
+                        if crate::labs::liquid_glass_hud() && hotkeys.lock_active() {
+                            context.intend();
+                            capture_actions::make_control_capture_intentional(
+                                &input,
+                                release.capture,
+                            )?;
+                            tracing::info!("locked active hold-to-talk dictation from HUD");
+                        }
                     }
                     RecognitionControl::Capture {
                         action,
@@ -839,7 +857,12 @@ pub fn listen(
         // a programmatic dictation holds them, so their releases go unseen.
         #[cfg(hex_capture)]
         if hotkey_capture_suspended || programmatic.is_some() {
-            capture_shortcut.reset();
+            let action = capture_shortcut.reset();
+            if action != crate::capture_host::ShortcutAction::None
+                && let Some(host) = capture_host.as_mut()
+            {
+                host.shortcut_at(action, CaptureInstant::now(), &input);
+            }
         }
         while let Ok(observed) = input_monitor.events.try_recv() {
             let _acknowledge = input_monitor.acknowledge_after(observed);
@@ -967,8 +990,9 @@ pub fn listen(
             // The press is a real capture now: read its page once, here
             // rather than on every provisional press. A tap this loop never
             // sees that way asks when it finishes instead. A capture pressed
-            // while the microphone was released still owes its tone here,
-            // even if the stream has come back since.
+            // while the microphone was released still owes its tone here
+            // once its stream has delivered audio; before that, the audio
+            // owner reports `ReadyIntentional` with the first audio instead.
             context.intend();
             if release.capture {
                 feedback::play(Tone::DictationStart);
@@ -978,6 +1002,11 @@ pub fn listen(
         // ends the press first.
         if !hotkey_capture_suspended && input_monitor.pending_events().oldest().is_none() {
             hotkeys.break_chords(CaptureInstant::now());
+        }
+        let now_holding = crate::labs::liquid_glass_hud() && hotkeys.any_holding();
+        if now_holding != was_holding {
+            was_holding = now_holding;
+            indicator.send(DictationIndicatorEvent::Holding(now_holding));
         }
         #[cfg(hex_capture)]
         if let Some(picker) = paste_lab.picker()
@@ -1047,12 +1076,16 @@ pub fn listen(
         let capture_escape = false;
         // A held Hold capture takes Escape once it is past the hold threshold;
         // Toggle's cancel key (and Caps Lock / extra rows' cancel keys) is
-        // Hex's only while its recording runs. During a programmatic capture
-        // the listener ignores every key, so the policy claims nothing.
+        // Hex's only while its recording runs. A YOLO Return waiting out its
+        // window keeps the Escape meant to cancel it away from the app in
+        // front, so that Escape never closes a modal or aborts a turn there.
+        // During a programmatic capture the listener ignores every key, so the
+        // policy claims nothing.
         input_monitor.set_tap_policy(TapPolicy::for_listener(
             programmatic.is_some(),
             capture_escape,
             hotkeys.takes_escape(CaptureInstant::now()),
+            crate::dictation::yolo_mode::return_pending(),
             hotkeys.recording_cancel(),
         ));
         if received_worker_event {
@@ -1067,8 +1100,10 @@ pub fn listen(
         while let Some(audio_event) = input.try_recv_event() {
             match audio_event {
                 DictationAudioEvent::ReadyIntentional { .. } => {
-                    // A released microphone opened after the press already
-                    // counted as intentional: read this capture's page now.
+                    // A released microphone delivered its first audio after
+                    // the press already counted as intentional: read this
+                    // capture's page now, and sound the tone only now so its
+                    // output never opens while the microphone starts (#3127).
                     context.intend();
                     if input.is_recording() {
                         feedback::play(Tone::DictationStart);
@@ -1125,6 +1160,17 @@ pub fn listen(
                 DictationAudioEvent::StopPhrase { phrase, .. } => {
                     stop_phrase::finish(
                         phrase,
+                        &mut hotkeys,
+                        &input,
+                        &dictation_worker,
+                        &mut context,
+                        &mut events,
+                        indicator,
+                        release.capture,
+                    )?;
+                }
+                DictationAudioEvent::MaxDuration { .. } => {
+                    stop_phrase::finish_at_limit(
                         &mut hotkeys,
                         &input,
                         &dictation_worker,
@@ -2013,15 +2059,18 @@ mod tests {
     }
 
     #[test]
-    fn a_capture_or_a_held_dictation_claims_escape() {
+    fn a_capture_a_held_dictation_or_a_yolo_return_claims_escape() {
         // The capture picker would otherwise claim Escape that the listener
         // then ignores during a programmatic dictation.
-        assert!(!TapPolicy::for_listener(true, true, false, None).takes_escape());
-        assert!(!TapPolicy::for_listener(true, false, true, None).takes_escape());
-        assert!(TapPolicy::for_listener(false, true, false, None).takes_escape());
-        assert!(TapPolicy::for_listener(false, false, true, None).takes_escape());
+        assert!(!TapPolicy::for_listener(true, true, false, true, None).takes_escape());
+        assert!(!TapPolicy::for_listener(true, false, true, false, None).takes_escape());
+        assert!(TapPolicy::for_listener(false, true, false, false, None).takes_escape());
+        assert!(TapPolicy::for_listener(false, false, true, false, None).takes_escape());
+        // A YOLO Return waiting to fire keeps the Escape that would cancel it
+        // away from the app in front.
+        assert!(TapPolicy::for_listener(false, false, false, true, None).takes_escape());
         // A hands-free dictation never takes Escape from the app (#786).
-        assert!(!TapPolicy::for_listener(false, false, false, None).takes_escape());
+        assert!(!TapPolicy::for_listener(false, false, false, false, None).takes_escape());
     }
 
     #[test]

@@ -46,6 +46,9 @@ pub(super) fn permission_lines(need: CaptureNeed, grant: Grant) -> Done {
 
 pub(super) fn hold_until(phase: &Phase) -> Option<f64> {
     match phase {
+        // The `Always…` configurator keeps the capsule up while Kit picks
+        // its rule's scope, whether or not the pointer is on it.
+        Phase::Routed(routed) if routed.always.is_some() => None,
         Phase::Routed(r)
             if !r.delivered
                 && !r.taken_back
@@ -103,15 +106,84 @@ pub(super) fn hold_until(phase: &Phase) -> Option<f64> {
     }
 }
 
-/// Backspace in the search: deletes the selection, else the character
-/// before the caret. Keys come through Hex's tap, not Rune's key events.
-pub(super) fn backspace(edit: &mut TextEdit) {
-    let (start, end) = edit.range();
-    let back = edit.text[..start].chars().last().map_or(0, char::len_utf8);
-    if start == end {
-        edit.set_selection(start - back, start);
+/// Applies an editing key from Hex's tap or hook to `edit` through Rune's
+/// `TextEdit::key`, returning true when `edit.text` changed.
+pub(super) fn apply_edit(edit: &mut TextEdit, key: crate::capture_host::EditKey) -> bool {
+    use crate::capture_host::{EditKey, TextStep};
+    use rune::{Key, KeyEvent, Mods};
+
+    let mods = |step: TextStep, shift: bool| Mods {
+        shift,
+        alt: step == TextStep::Word,
+        cmd: step == TextStep::Line,
+        ..Default::default()
+    };
+    let ev = match key {
+        EditKey::Backspace(step) => KeyEvent {
+            key: Key::Backspace,
+            mods: mods(step, false),
+        },
+        EditKey::Delete(step) => KeyEvent {
+            key: Key::Delete,
+            mods: mods(step, false),
+        },
+        EditKey::Left { step, shift } => KeyEvent {
+            key: Key::Left,
+            mods: mods(step, shift),
+        },
+        EditKey::Right { step, shift } => KeyEvent {
+            key: Key::Right,
+            mods: mods(step, shift),
+        },
+        EditKey::Home { shift } => KeyEvent {
+            key: Key::Home,
+            mods: Mods {
+                shift,
+                ..Default::default()
+            },
+        },
+        EditKey::End { shift } => KeyEvent {
+            key: Key::End,
+            mods: Mods {
+                shift,
+                ..Default::default()
+            },
+        },
+        EditKey::SelectAll => KeyEvent {
+            key: Key::Command('a'),
+            mods: Mods {
+                cmd: true,
+                ..Default::default()
+            },
+        },
+    };
+    let before = edit.text.clone();
+    edit.set_single_line(true);
+    edit.focused = true;
+    edit.key(&ev, None);
+    edit.text != before
+}
+
+impl Flow {
+    /// The open search field's editor, when the search is up.
+    pub(crate) fn search_edit(&self) -> Option<&TextEdit> {
+        match &self.phase {
+            Phase::Routed(Routed {
+                open: Some(open), ..
+            }) if open.typing => Some(&open.query),
+            _ => None,
+        }
     }
-    edit.insert("");
+
+    /// Mutable access to the open search field's editor for Rune's `.on_edit`.
+    pub(crate) fn search_edit_mut(&mut self) -> Option<&mut TextEdit> {
+        match &mut self.phase {
+            Phase::Routed(Routed {
+                open: Some(open), ..
+            }) if open.typing => Some(&mut open.query),
+            _ => None,
+        }
+    }
 }
 
 /// The list for `route`: its suggestions, then the newest sessions, and
@@ -137,7 +209,7 @@ pub(super) fn list_for(route: &Route, open: &Open, queued: bool) -> List {
     rows.extend(rest);
     let target = open
         .pointed
-        .or(open.typing.then_some(open.selected))
+        .or((open.typing || open.arrows).then_some(open.selected))
         .filter(|row| *row < rows.len());
     let mut list = List {
         rows,
@@ -165,6 +237,7 @@ pub(super) fn list_for(route: &Route, open: &Open, queued: bool) -> List {
         always,
         queued,
         suggested: suggested_rows,
+        arrows: open.arrows && !open.typing,
     };
     // Shift down, the target row is where the rule would send it.
     if list.always.as_ref().is_some_and(|(_, shift)| *shift)
@@ -369,6 +442,8 @@ pub(super) fn offered_again(route: Route, from: &Dest, too_late: bool, now: f64)
         delivered: false,
         sending: false,
         queued: false,
+        always: None,
+        rule_saved: false,
     })
 }
 
@@ -400,14 +475,21 @@ pub(super) fn lone_back(from: &Dest, now: f64) -> Routed {
         delivered: false,
         sending: false,
         queued: false,
+        always: None,
+        rule_saved: false,
     }
 }
 
-pub(super) fn routed_done(routed: &Routed, now: f64) -> Done {
-    // A rule's Undo stops its send, so it lasts until the router posts it:
-    // the ring counts the router's hold, and Undo goes once the send has.
+pub(super) fn routed_done(routed: &Routed, rule_match: Option<&RuleMatch>, now: f64) -> Done {
+    // Before it goes, a rule's ring counts the router's hold; once the
+    // router acknowledges the send, Undo keeps a full undo_s() window of its
+    // own (the router took `routed.at` then).
     let going = routed.delivered || routed.sending;
-    let window = send_hold_s();
+    let window = if routed.delivered {
+        undo_s()
+    } else {
+        send_hold_s()
+    };
     let countdown = (!going && now - routed.at < window).then_some(routed.at + window);
     let base = match &routed.route {
         // Sent nowhere, it waits for a pick: a click on Send to… reopens the list.
@@ -422,32 +504,52 @@ pub(super) fn routed_done(routed: &Routed, now: f64) -> Done {
                 },
             )
         },
-        Route::Rule { to, by, .. } => Done {
-            strong_text: true,
-            // Never the model's name in the capsule: a confident pick reads
-            // "Smart", a rule "Rule".
-            why: (!routed.delivered).then(|| {
-                match by {
-                    AutoSendBy::Rule => tr(by.label()),
-                    AutoSendBy::Jev => tr("Smart"),
-                }
-                .into()
-            }),
-            // Jev picked it, not a rule: `Always…` turns the pick into one,
-            // as it does after a manual send.
-            always_button: matches!(by, AutoSendBy::Jev).then_some(false),
-            undo: !going,
-            countdown,
-            window,
-            ..Done::plain(
-                Lead::Check,
-                if routed.delivered {
-                    sent_to(&to.name)
+        Route::Rule { to, by, .. } => {
+            let open = routed.always.is_some();
+            Done {
+                strong_text: true,
+                // Never the model's name in the capsule: a confident pick
+                // reads "Smart", a rule "Rule". Saved from the configurator,
+                // it says that instead.
+                why: if routed.rule_saved {
+                    Some(tr("Rule saved").into())
                 } else {
-                    tr_fill("Sending to {}", &short(&to.name))
+                    (!routed.delivered).then(|| {
+                        match by {
+                            AutoSendBy::Rule | AutoSendBy::LastPick => tr(by.label()),
+                            AutoSendBy::Jev => tr("Smart"),
+                        }
+                        .into()
+                    })
                 },
-            )
-        },
+                // Jev or the last pick chose it, not a rule: `Always…` turns
+                // the pick into one, as it does after a manual send. With no
+                // scope to match (a bare `localhost`, an unbundled build)
+                // there is no rule to save, so it never shows.
+                always_button: (rule_match.is_some()
+                    && !routed.rule_saved
+                    && matches!(by, AutoSendBy::Jev | AutoSendBy::LastPick))
+                .then_some(open),
+                always_popover: routed.always.clone(),
+                // Undo stays up while the router is posting (a click still
+                // stops the send), and for a full undo_s() once it went.
+                undo: open || !routed.delivered || now - routed.at < window,
+                // Open, the configurator holds the send: the ring stands
+                // still, as a pick's does. Mid-flight there is nothing left
+                // to count.
+                countdown: (!open && !routed.sending && now - routed.at < window)
+                    .then_some(routed.at + window),
+                window,
+                ..Done::plain(
+                    Lead::Check,
+                    if routed.delivered {
+                        sent_to(&to.name)
+                    } else {
+                        tr_fill("Sending to {}", &short(&to.name))
+                    },
+                )
+            }
+        }
         Route::ResolvingRule { name } => Done {
             strong_text: true,
             why: Some(tr(AutoSendBy::Rule.label()).into()),
@@ -518,13 +620,20 @@ pub(super) fn routed_done(routed: &Routed, now: f64) -> Done {
             },
             ask: None,
             open: Some((
-                *open.query.clone(),
+                {
+                    let mut query = (*open.query).clone();
+                    query.set_single_line(true);
+                    query.focused = true;
+                    query
+                },
                 list_for(&routed.route, open, routed.queued),
             )),
             ..base
         },
+        // Undo, `Always…` and Inspect each take the top line's one action
+        // slot: Inspect waits until the send can no longer be taken back.
         None => Done {
-            inspect: base.split.is_none(),
+            inspect: !base.undo && base.always_button.is_none() && base.split.is_none(),
             ..base
         },
     }

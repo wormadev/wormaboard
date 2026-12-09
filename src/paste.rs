@@ -8,10 +8,14 @@ pub(crate) mod browse;
 pub(crate) mod capture;
 #[cfg(all(target_os = "macos", hex_capture))]
 pub(crate) mod gesture;
+#[cfg(target_os = "macos")]
+pub(crate) mod pacing;
 #[cfg(all(target_os = "macos", hex_capture))]
 pub(crate) mod recent;
 #[cfg(target_os = "macos")]
 pub(crate) mod return_to_app;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(crate) mod settle;
 
 #[cfg(target_os = "macos")]
 mod macos;
@@ -41,9 +45,8 @@ pub(crate) const fn keystroke_refused(split: bool, allowed: bool) -> bool {
 pub(crate) const POST_EVENT_REFUSED: &str = "macOS isn't letting Hex paste. Add Hex in System Settings > Privacy & Security > \
      System & App Protection Override, then restart Hex.";
 
-/// Whether `message` is that refusal: a failure the HUD explains even with
-/// Labs › Failure notices off, because nothing else says why the words never
-/// landed.
+/// Whether `message` is that refusal: a failure the HUD explains, because
+/// nothing else says why the words never landed.
 pub(crate) fn refused_by_macos(message: &str) -> bool {
     message.contains(POST_EVENT_REFUSED)
 }
@@ -56,7 +59,7 @@ pub(crate) const WINDOWS_PASTE_BLOCKED: &str = "Windows blocked Hex's paste. You
      press Ctrl+V. Security software or an app running as administrator can cause this.";
 
 /// Whether `message` is that Windows refusal, which, like the macOS one, the
-/// HUD explains even with Labs › Failure notices off.
+/// HUD explains.
 pub(crate) fn blocked_by_windows(message: &str) -> bool {
     message.contains(WINDOWS_PASTE_BLOCKED)
 }

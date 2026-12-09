@@ -26,6 +26,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Recording stops in {} s", "L'enregistrement s'arrête dans {} s"),
     ("Stop now", "Arrêter maintenant"),
     ("Couldn't record", "Impossible d'enregistrer"),
+    ("Meeting could not be transcribed. Your audio is saved.", "Impossible de transcrire la réunion. Votre audio est enregistré."),
     ("Discard recording?", "Supprimer l'enregistrement ?"),
     ("Deletes its audio and transcript", "Supprime son audio et sa transcription"),
     ("Discard recording", "Supprimer l'enregistrement"),
@@ -51,6 +52,7 @@ pub(super) const FRENCH: &[(&str, &str)] = &[
     ("Hex can't hear the other participants", "Hex n'entend pas les autres participants"),
     ("Only your microphone is recorded until Hex is allowed in Screen & System Audio Recording.", "Seul votre micro est enregistré tant que Hex n'est pas autorisé dans Enregistrement de l'écran et de l'audio du système."),
     ("Rename…", "Renommer…"),
+    ("Meeting", "Réunion"),
 ];
 
 #[rustfmt::skip]
@@ -75,6 +77,7 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Recording stops in {} s", "A gravação para em {} s"),
     ("Stop now", "Parar agora"),
     ("Couldn't record", "Não foi possível gravar"),
+    ("Meeting could not be transcribed. Your audio is saved.", "Não foi possível transcrever a reunião. Seu áudio está salvo."),
     ("Discard recording?", "Descartar a gravação?"),
     ("Deletes its audio and transcript", "Exclui o áudio e a transcrição"),
     ("Discard recording", "Descartar gravação"),
@@ -100,6 +103,7 @@ pub(super) const PORTUGUESE: &[(&str, &str)] = &[
     ("Hex can't hear the other participants", "O Hex não ouve os outros participantes"),
     ("Only your microphone is recorded until Hex is allowed in Screen & System Audio Recording.", "Só o seu microfone é gravado até o Hex ser permitido em Gravação de tela e áudio do sistema."),
     ("Rename…", "Renomear…"),
+    ("Meeting", "Reunião"),
 ];
 
 #[rustfmt::skip]
@@ -124,6 +128,7 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Recording stops in {} s", "Запись остановится через {} с"),
     ("Stop now", "Остановить сейчас"),
     ("Couldn't record", "Не удалось записать"),
+    ("Meeting could not be transcribed. Your audio is saved.", "Не удалось расшифровать встречу. Ваше аудио сохранено."),
     ("Discard recording?", "Удалить запись?"),
     ("Deletes its audio and transcript", "Удаляет аудио и расшифровку"),
     ("Discard recording", "Удалить запись"),
@@ -149,6 +154,7 @@ pub(super) const RUSSIAN: &[(&str, &str)] = &[
     ("Hex can't hear the other participants", "Hex не слышит других участников"),
     ("Only your microphone is recorded until Hex is allowed in Screen & System Audio Recording.", "Записывается только ваш микрофон, пока Hex не разрешён в разделе «Запись экрана и системного звука»."),
     ("Rename…", "Переименовать…"),
+    ("Meeting", "Встреча"),
 ];
 
 /// Hungarian, for the strings above.
@@ -174,6 +180,7 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("Recording stops in {} s", "A felvétel {} s múlva leáll"),
     ("Stop now", "Leállítás most"),
     ("Couldn't record", "Nem sikerült rögzíteni"),
+    ("Meeting could not be transcribed. Your audio is saved.", "Nem sikerült átírni a megbeszélést. A hangfelvétel el van mentve."),
     ("Discard recording?", "Elveti a felvételt?"),
     ("Deletes its audio and transcript", "Törli a hangot és az átiratot"),
     ("Discard recording", "Felvétel elvetése"),
@@ -199,4 +206,56 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     ("Hex can't hear the other participants", "A Hex nem hallja a többi résztvevőt"),
     ("Only your microphone is recorded until Hex is allowed in Screen & System Audio Recording.", "Amíg a Hex nincs engedélyezve a Képernyő- és rendszerhangfelvételben, csak a mikrofonja kerül rögzítésre."),
     ("Rename…", "Átnevezés…"),
+    ("Meeting", "Megbeszélés"),
+];
+
+#[rustfmt::skip]
+pub(super) const TURKISH: &[(&str, &str)] = &[
+    ("Ask each time", "Her seferinde sor"),
+    ("Don't offer", "Önerme"),
+    ("Always record", "Her zaman kaydet"),
+    ("Calls", "Aramalar"),
+    ("When a call starts", "Bir arama başladığında"),
+    ("Apps and websites", "Uygulamalar ve web siteleri"),
+    ("Apps and websites show up here after Hex sees a call in them.", "Hex bir uygulamada veya web sitesinde arama gördükten sonra burada listelenir."),
+    ("A small offer appears beside the menu bar", "Menü çubuğunun yanında küçük bir öneri görünür"),
+    ("Recording starts with the call; you'll see it in the menu bar", "Kayıt aramayla başlar; menü çubuğunda görürsünüz"),
+    ("Start recordings yourself from the menu bar", "Kayıtları menü çubuğundan kendiniz başlatın"),
+    ("A small offer appears on screen", "Ekranda küçük bir öneri görünür"),
+    ("Recording starts with the call", "Kayıt aramayla başlar"),
+    ("Start recordings yourself from Hex", "Kayıtları Hex'ten kendiniz başlatın"),
+    ("{} seconds after the call app leaves the microphone", "Arama uygulaması mikrofonu bıraktıktan {} saniye sonra"),
+    ("{name}: {answer}", "{name}: {answer}"),
+    ("{} apps and websites answer differently", "{} uygulama ve web sitesi farklı yanıt veriyor"),
+    ("{} call ended", "Arama bitti: {}"),
+    ("Recording stops in {} s", "Kayıt {} sn içinde duracak"),
+    ("Stop now", "Şimdi durdur"),
+    ("Couldn't record", "Kaydedilemedi"),
+    ("Meeting could not be transcribed. Your audio is saved.", "Toplantı yazıya dökülemedi. Ses kaydınız kaydedildi."),
+    ("Discard recording?", "Kayıt silinsin mi?"),
+    ("Deletes its audio and transcript", "Sesi ve dökümü silinir"),
+    ("Discard recording", "Kaydı sil"),
+    ("Open {} in Hex", "Hex'te aç: {}"),
+    ("Open in Hex", "Hex'te aç"),
+    ("Record your calls", "Aramalarınızı kaydedin"),
+    ("Transcribe your meetings", "Toplantılarınızı yazıya dökün"),
+    ("Records your mic and call audio locally. No bots join your calls.", "Mikrofonunuzu ve arama sesini yerel olarak kaydeder. Aramalarınıza hiçbir bot katılmaz."),
+    ("System audio", "Sistem sesi"),
+    ("Connect", "Bağlan"),
+    ("Connected", "Bağlandı"),
+    ("Names meetings and adds attendees", "Toplantıları adlandırır ve katılımcıları ekler"),
+    ("Transcripts stay on this Mac for {}, then move to the Trash.", "Dökümler bu Mac'te {} boyunca kalır, sonra Çöp Sepeti'ne taşınır."),
+    ("Transcripts stay on this computer for {}, then move to the Trash.", "Dökümler bu bilgisayarda {} boyunca kalır, sonra Geri Dönüşüm Kutusu'na taşınır."),
+    ("Hex offers to record when a call starts.", "Hex, bir arama başladığında kaydetmeyi önerir."),
+    ("Hex starts recording when a call starts.", "Hex, bir arama başladığında kaydetmeye başlar."),
+    ("Local transcripts and notes for your calls.", "Aramalarınız için yerel dökümler ve notlar."),
+    ("Turn on Meetings", "Toplantıları aç"),
+    ("Meetings stay on this Mac.", "Toplantılar bu Mac'te kalır."),
+    ("Meetings stay on this computer.", "Toplantılar bu bilgisayarda kalır."),
+    ("Kept in Hex on this Mac for {}, then moved to the Trash. Exported Markdown stays.", "Hex'te bu Mac'te {} boyunca saklanır, sonra Çöp Sepeti'ne taşınır. Dışa aktarılan Markdown dosyaları kalır."),
+    ("Record a call to get its transcript and notes here.", "Dökümünü ve notlarını burada görmek için bir aramayı kaydedin."),
+    ("Hex can't hear the other participants", "Hex diğer katılımcıları duyamıyor"),
+    ("Only your microphone is recorded until Hex is allowed in Screen & System Audio Recording.", "Hex'e Ekran ve Sistem Sesi Kaydı izni verilene kadar yalnızca mikrofonunuz kaydedilir."),
+    ("Rename…", "Yeniden adlandır…"),
+    ("Meeting", "Toplantı"),
 ];

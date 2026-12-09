@@ -17,7 +17,7 @@ struct HexWordsRows: View {
                 SettingsDivider()
                 row(
                     String(localized: "Word replacements"),
-                    count == 0 ? String(localized: "Words WormaBoard hears, and what to write instead") : HexWordsReviewSheet.replacements(count)
+                    count == 0 ? String(localized: "Words Hex hears, and what to write instead") : HexWordsReviewSheet.replacements(count)
                 ) { showsReplacements = true }
                 SettingsDivider()
                 row(String(localized: "Words file"), String(localized: "Open, share or save your words")) { showsFile = true }
@@ -50,7 +50,7 @@ struct HexWordsRows: View {
                 SettingsRowLabel(title: title, detail: detail)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(HexTheme.textMuted)
             }
             .padding(.horizontal, 16)
@@ -92,25 +92,25 @@ struct WordReplacementsPage: View {
     @State private var problem: WordReplacementsSettings.Problem?
 
     var body: some View {
-        Text(String(localized: "WormaBoard writes these instead of the words it hears, matching whole words, up to 8. Yours win over fixes WormaBoard learned."))
-            .font(.system(size: 14))
+        Text(String(localized: "Hex writes these instead of the words it hears, matching whole words, up to 8. Yours win over fixes Hex learned."))
+            .font(.callout)
             .foregroundStyle(HexTheme.textMuted)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16)
 
         SettingsCard {
-            field(String(localized: "Words WormaBoard hears"), text: $heard, axis: .horizontal)
+            field(String(localized: "Words Hex hears"), text: $heard, axis: .horizontal)
             SettingsDivider()
             field(String(localized: "What to write"), text: $write, axis: .vertical)
             SettingsDivider()
             HStack(spacing: 8) {
                 Text(problem.map(Self.text(for:)) ?? "")
-                    .font(.system(size: 13))
+                    .font(.subheadline)
                     .foregroundStyle(HexTheme.textMuted)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button(String(localized: "Add"), action: add)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(HexTheme.textBase)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
@@ -128,7 +128,7 @@ struct WordReplacementsPage: View {
                     if index > 0 { SettingsDivider() }
                     HStack(spacing: 10) {
                         Text(verbatim: entry.heard + " → " + entry.write)
-                            .font(.system(size: 15))
+                            .font(.body)
                             .foregroundStyle(HexTheme.textBase)
                             .lineLimit(3)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,7 +137,7 @@ struct WordReplacementsPage: View {
                             reload()
                         } label: {
                             Image(systemName: "xmark")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(HexTheme.textMuted)
                                 .frame(width: 26, height: 26)
                                 .background(HexTheme.layer02, in: Circle())
@@ -161,7 +161,7 @@ struct WordReplacementsPage: View {
     private func field(_ prompt: String, text: Binding<String>, axis: Axis) -> some View {
         TextField(prompt, text: text, axis: axis)
             .lineLimit(axis == .vertical ? 1...4 : 1...1)
-            .font(.system(size: 16))
+            .font(.body)
             .foregroundStyle(HexTheme.textBase)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -187,7 +187,7 @@ struct WordReplacementsPage: View {
 
     static func text(for problem: WordReplacementsSettings.Problem) -> String {
         switch problem {
-        case .noLetters: String(localized: "The words WormaBoard hears need a letter or digit.")
+        case .noLetters: String(localized: "The words Hex hears need a letter or digit.")
         case .hiddenCharacters: String(localized: "This has a hidden character in it.")
         case .tooLong: String(localized: "Too long: up to 128 characters heard and 1,000 written.")
         case .tooManyWords: String(localized: "Up to 8 words heard.")
@@ -220,7 +220,7 @@ struct WordsFilePage: View {
                     )
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(HexTheme.textMuted)
                 }
                 .padding(.horizontal, 16)
@@ -233,13 +233,13 @@ struct WordsFilePage: View {
 
         VStack(alignment: .leading, spacing: 8) {
             Text(String(localized: "Export"))
-                .font(.system(size: 14))
+                .font(.callout)
                 .foregroundStyle(HexTheme.textMuted)
                 .padding(.leading, 16)
             SettingsCard {
                 if learnedInUse {
                     SettingsToggleRow(
-                        title: String(localized: "Include fixes WormaBoard learned"),
+                        title: String(localized: "Include fixes Hex learned"),
                         detail: String(localized: "Adds the learned fixes in use, marked as learned"),
                         isOn: $includesLearned
                     )
@@ -251,7 +251,7 @@ struct WordsFilePage: View {
                 .buttonStyle(.plain)
             }
             Text(status ?? String(localized: "Exports your Custom vocabulary terms and Word replacements as hex-words.hexwords, which Hex on a Mac, a PC, an iPhone or an Android phone can open."))
-                .font(.system(size: 13))
+                .font(.subheadline)
                 .foregroundStyle(HexTheme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
@@ -277,7 +277,7 @@ struct WordsFilePage: View {
     private func share() {
         let written = Self.write(includeLearned: includesLearned && learnedInUse)
         guard let url = try? HexWordsWriter.temporaryFile(written.data) else {
-            status = String(localized: "WormaBoard couldn’t write the file.")
+            status = String(localized: "Hex couldn’t write the file.")
             return
         }
         ShareSheet.present([url]) { _ in

@@ -156,7 +156,7 @@ nonisolated struct TypingLearning: Equatable, Sendable {
 
     /// Lowercased typo → the word you fixed it to, at least twice and only that way.
     var typos: [String: String] = [:]
-    /// Lowercased words you kept as typed at least twice (undoing autocorrect with
+    /// Lowercased words you explicitly kept as typed (undoing autocorrect with
     /// backspace, or tapping what you typed); autocorrect never rewrites them again.
     var rejected: Set<String> = []
     /// A typing config's own words, as spelled (also in `rejected`): offered and read as yours.
@@ -195,13 +195,27 @@ nonisolated struct TypingLearning: Equatable, Sendable {
         }
         return out
     }
+    /// Single-word spellings proven across dictations, carried over to typing.
+    var dictationWords: [String] = []
+
+    static func singleWords(from fixes: [DictationCorrection]) -> [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for fix in fixes {
+            let word = fix.meant.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard word.count >= 2, !word.contains(" "),
+                  seen.insert(word.lowercased()).inserted else { continue }
+            out.append(word)
+        }
+        return out
+    }
 
     static func derive(from corrections: [TypingJournalCorrection]) -> TypingLearning {
         var rejections: [String: Int] = [:]
         for correction in corrections where correction.kind == .undone || correction.kind == .keptTyped {
             rejections[correction.final.lowercased(), default: 0] += 1
         }
-        let rejected = Set(rejections.filter { $0.value >= minimumCount }.keys)
+        let rejected = Set(rejections.filter { $0.key.count >= 3 || $0.value >= minimumCount }.keys)
 
         // typo → lowercased word → (spelling, count)
         var fixes: [String: [String: (spelling: String, count: Int)]] = [:]

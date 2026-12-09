@@ -17,6 +17,7 @@ use rune::color::{srgb_decode, srgb_encode};
 use rune::{Color, Cursor, El, LineCap, Live, Shape, Tween, canvas, col, el, row, text};
 
 use super::super::controls::{CAPSULE, Paint};
+use super::super::glass;
 use super::{ACTIONS_INSET, CAPSULE_INSET, Capsule, button, panel_radius, presence};
 use crate::calendar::CallProvider;
 use crate::desktop::i18n::{tr, tr_fill};
@@ -70,7 +71,7 @@ const CORNER_STEPS: usize = 20;
 /// The drain fades out over its last this long.
 const FADE_S: f64 = 0.18;
 /// How strongly the track shows under the drain.
-const TRACK: f32 = 0.12;
+pub(super) const TRACK: f32 = 0.12;
 
 /// A recording's automatic stop, drawn as it drains.
 #[derive(Clone)]
@@ -193,9 +194,11 @@ pub(super) fn view(
         .pl(body_pl)
         .pr(ACTIONS_INSET)
         .gap(BODY_GAP)
-        .radius(panel_radius(p))
-        .fill(c.bg_base)
-        .border(p.hair, c.border_base)
+        .radius(panel_radius(p));
+    let body = glass::dress(body, glass::Lift::Pill, |body| {
+        body.fill(c.bg_base).border(p.hair, c.border_base)
+    });
+    let body = body
         .child(badge)
         .child(lines)
         .child(actions)
@@ -257,10 +260,21 @@ fn layer(shape: Shape) -> El {
         .size(RING_SIZE, RING_SIZE)
 }
 
+/// What a capsule's chrome sits on: the glass shell's opaque body while the
+/// lab is on, else the kit's own base. A ring's inks are flattened over it so
+/// no translucent stroke shows its own joints.
+pub(super) fn ground(p: Paint) -> Color {
+    if glass::on() {
+        glass::GLASS.body()
+    } else {
+        p.k.c.bg_base
+    }
+}
+
 /// The faint whole rounded-rect path under the drain.
 fn track(p: Paint) -> El {
     let path = rounded_rect(RING_SIZE, STROKE_INSET, STROKE_RADIUS);
-    let ink = tint(p.k.c.bg_base, p.text(), TRACK);
+    let ink = tint(ground(p), p.text(), TRACK);
     layer(Shape::new().stroke_with(path, false, RING_STROKE, LineCap::Round, ink)).key("track")
 }
 
@@ -269,14 +283,14 @@ fn track(p: Paint) -> El {
 /// steps once a second, with the count.
 fn drain(p: Paint, countdown: &Countdown, left: Duration, reduced: bool) -> El {
     let path = rounded_rect(RING_SIZE, STROKE_INSET, STROKE_RADIUS);
-    let ground = p.k.c.bg_base;
+    let base = ground(p);
     let stroke = |color| {
         layer(Shape::new().stroke_with(
             path.clone(),
             false,
             RING_STROKE,
             LineCap::Round,
-            opaque(ground, color),
+            opaque(base, color),
         ))
     };
     let drain = el()
@@ -327,13 +341,13 @@ pub(super) fn rounded_rect(size: f32, inset: f32, stroke_radius: f32) -> Vec<[f3
 
 /// Flattens `ink` over `ground` into an opaque colour, so a stroked path
 /// never shows darker at its own joints or round caps.
-fn opaque(ground: Color, ink: Color) -> Color {
+pub(super) fn opaque(ground: Color, ink: Color) -> Color {
     tint(ground, ink, ink.a)
 }
 
 /// `ink` `amount` of the way over `ground`, as an alpha would show it on
 /// screen, opaque, so a line never shows its own joints.
-fn tint(ground: Color, ink: Color, amount: f32) -> Color {
+pub(super) fn tint(ground: Color, ink: Color, amount: f32) -> Color {
     let m =
         |a: f32, b: f32| srgb_decode(srgb_encode(a) + (srgb_encode(b) - srgb_encode(a)) * amount);
     Color {
