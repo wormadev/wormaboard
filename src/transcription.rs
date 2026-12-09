@@ -3,6 +3,7 @@ pub(crate) mod artifacts;
 pub(crate) mod background_priority;
 #[cfg(target_os = "macos")]
 pub(crate) mod benchmark;
+pub(crate) mod cjk_spacing;
 #[cfg(all(
     target_arch = "x86_64",
     any(target_os = "linux", target_os = "windows")
@@ -18,6 +19,7 @@ pub(crate) mod gguf_header;
 pub(crate) mod gguf_session;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) mod gpu_health;
+pub(crate) mod hf_endpoint;
 pub(crate) mod keyboard_model_switching;
 pub(crate) mod languages;
 #[cfg(any(target_os = "linux", target_os = "windows"))]
@@ -30,6 +32,8 @@ pub(crate) mod pause_segmenter;
 pub(crate) mod pieces;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 pub(crate) mod preparation;
+#[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+pub(crate) mod prompt_echo;
 pub(crate) mod readiness;
 pub(crate) mod service;
 pub(crate) mod speech_detector;
@@ -138,29 +142,7 @@ impl Transcriber {
         match self {
             Self::Gguf(model) => {
                 pad_gguf_samples(&mut samples, model.model_id());
-                model
-                    .transcribe_segments(&samples)
-                    .map(|result| Transcript {
-                        text: result.text,
-                        segments: result
-                            .segments
-                            .into_iter()
-                            .map(|segment| TranscriptSegment {
-                                start_ms: segment.t0_ms,
-                                end_ms: segment.t1_ms,
-                                text: segment.text,
-                            })
-                            .collect(),
-                        words: result
-                            .words
-                            .into_iter()
-                            .map(|word| TranscriptSegment {
-                                start_ms: word.t0_ms,
-                                end_ms: word.t1_ms,
-                                text: word.text,
-                            })
-                            .collect(),
-                    })
+                model.transcribe_segments(&samples)
             }
             Self::AppleSpeech(model) => model.transcribe(&samples),
         }
@@ -229,6 +211,14 @@ impl WarmTranscriber {
         })
     }
 
+    pub(crate) fn model_id(&self) -> Option<TranscriptionModelId> {
+        match &self.active {
+            Some(Transcriber::Gguf(model)) => model.model_id(),
+            Some(Transcriber::AppleSpeech(_)) => Some(TranscriptionModelId::AppleSpeech),
+            None => None,
+        }
+    }
+
     /// The selection of the warm model when it is a GGUF model.
     pub(crate) fn gguf_selection(&self) -> Option<&TranscriptionSelection> {
         match &self.active {
@@ -270,6 +260,14 @@ impl WarmTranscriber {
         match &self.active {
             Some(Transcriber::Gguf(model)) => model.stream_options(),
             _ => None,
+        }
+    }
+
+    /// Whether the warm model's family can stream on some device.
+    pub(crate) fn supports_streaming(&self) -> bool {
+        match &self.active {
+            Some(Transcriber::Gguf(model)) => model.supports_streaming(),
+            _ => false,
         }
     }
 

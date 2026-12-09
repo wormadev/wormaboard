@@ -421,7 +421,7 @@ final class EmojiCategoryBar: UIView {
 final class EmojiSearchField: UIView {
     var palette = FullKeyboardPalette(isDark: false) { didSet { if palette != oldValue { refresh() } } }
     var query = "" { didSet { if query != oldValue { refresh() } } }
-    var placeholder = "Search emoji" { didSet { if placeholder != oldValue { refresh() } } }
+    var placeholder = String(localized: "Search emoji") { didSet { if placeholder != oldValue { refresh() } } }
     var onClose: (() -> Void)?
 
     private let well = UIView()
@@ -445,7 +445,7 @@ final class EmojiSearchField: UIView {
             UIImage(systemName: "xmark.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)),
             for: .normal
         )
-        closeButton.accessibilityLabel = "Close search"
+        closeButton.accessibilityLabel = String(localized: "Close search")
         closeButton.addTarget(self, action: #selector(close), for: .touchUpInside)
         addSubview(closeButton)
         isAccessibilityElement = false

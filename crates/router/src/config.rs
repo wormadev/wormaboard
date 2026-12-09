@@ -56,8 +56,11 @@ pub struct RouterConfig {
     pub refused_rules: Vec<String>,
     /// `delivery`.
     pub delivery: DeliveryMode,
-    /// The `smartRouting` experiment: weigh the evidence of a capture rather than follow a
-    /// dev site's port alone.
+    /// Weigh the evidence of a capture (`Policy::Weigh`) rather than follow a dev site's port
+    /// alone (`Policy::Ladder`). On by default: the ladder drops `LastPick`, terminal, and
+    /// window-title clues, so the `Labs › Suggest the last session` and `Repeat the last send`
+    /// switches did nothing. Hex still never auto-sends a weighed clue (its auto-send clamp),
+    /// so this only improves what the capsule suggests.
     pub smart_routing: bool,
     /// The `jevRouting` experiment: ask Jev (with `smart_routing`).
     pub jev_routing: bool,
@@ -66,10 +69,13 @@ pub struct RouterConfig {
     /// The OpenCode key Jev is called with; absent uses `$OPENCODE_API_KEY` or OpenCode's own
     /// credential (`jevApiKey`).
     pub jev_api_key: Option<String>,
-    /// The SSH host whose OpenCode server holds the sessions, when it isn't this Mac
-    /// (`agentHost`).
+    /// The SSH host whose OpenCode server holds the sessions, when it isn't this computer
+    /// (`agentHost` / `capture.routing.agent_host`).
+    #[serde(alias = "agent_host")]
     pub agent_host: Option<String>,
-    /// The `opencode` command on the agent host (`agentOpencode`, default `opencode`).
+    /// The `opencode` command on the agent host (`agentOpencode` / `capture.routing.agent_opencode`,
+    /// default `opencode`).
+    #[serde(alias = "agent_opencode")]
     pub agent_opencode: Option<String>,
     /// Whether a capture of a dev site goes straight to its session (top-level `autoSend`,
     /// default on).
@@ -88,7 +94,7 @@ impl Default for RouterConfig {
             aliases: BTreeMap::new(),
             refused_rules: Vec::new(),
             delivery: DeliveryMode::default(),
-            smart_routing: false,
+            smart_routing: true,
             jev_routing: false,
             jev: None,
             jev_api_key: None,
@@ -139,15 +145,39 @@ impl RouterConfig {
 
     /// `agent_host` when it's safe to pass to `ssh`.
     pub fn agent_host(&self) -> Option<&str> {
-        self.agent_host.as_deref().filter(|h| safe_word(h))
+        self.agent_host
+            .as_deref()
+            .filter(|h| safe_word(h) && !h.starts_with('-'))
+    }
+
+    /// Configured `agent_opencode` when it's safe to run on the agent host.
+    pub fn configured_agent_opencode(&self) -> Option<&str> {
+        self.agent_opencode
+            .as_deref()
+            .filter(|c| safe_word(c) && !c.starts_with('-'))
     }
 
     /// The `opencode` command on the agent host.
     pub fn agent_opencode(&self) -> &str {
-        self.agent_opencode
-            .as_deref()
-            .filter(|c| safe_word(c))
-            .unwrap_or("opencode")
+        self.configured_agent_opencode().unwrap_or("opencode")
+    }
+
+    /// Applies `HEX_AGENT_HOST` and `HEX_AGENT_OPENCODE` with highest precedence,
+    /// falling back silently to `SCRAWL_AGENT_HOST` and `SCRAWL_AGENT_OPENCODE`.
+    pub fn apply_agent_env(&mut self) {
+        self.apply_agent_env_with(|name| std::env::var(name).ok());
+    }
+
+    /// Testable variant of [`RouterConfig::apply_agent_env`].
+    pub fn apply_agent_env_with(&mut self, get: impl Fn(&str) -> Option<String>) {
+        if let Some(host) = first_nonempty(&get, &[HEX_AGENT_HOST_ENV, SCRAWL_AGENT_HOST_ENV]) {
+            self.agent_host = Some(host);
+        }
+        if let Some(opencode) =
+            first_nonempty(&get, &[HEX_AGENT_OPENCODE_ENV, SCRAWL_AGENT_OPENCODE_ENV])
+        {
+            self.agent_opencode = Some(opencode);
+        }
     }
 
     /// Whether Jev is asked: both experiments on.
@@ -189,6 +219,37 @@ impl RouterConfig {
         }
         Ok(next)
     }
+}
+
+pub const HEX_AGENT_HOST_ENV: &str = "HEX_AGENT_HOST";
+pub const SCRAWL_AGENT_HOST_ENV: &str = "SCRAWL_AGENT_HOST";
+pub const HEX_AGENT_OPENCODE_ENV: &str = "HEX_AGENT_OPENCODE";
+pub const SCRAWL_AGENT_OPENCODE_ENV: &str = "SCRAWL_AGENT_OPENCODE";
+
+fn first_nonempty(get: &impl Fn(&str) -> Option<String>, names: &[&str]) -> Option<String> {
+    names.iter().find_map(|name| {
+        let value = get(name)?;
+        let trimmed = value.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    })
+}
+
+/// `HEX_AGENT_HOST` (or silent fallback `SCRAWL_AGENT_HOST`), validated for `ssh`.
+pub fn env_agent_host() -> Option<String> {
+    first_nonempty(
+        &|name| std::env::var(name).ok(),
+        &[HEX_AGENT_HOST_ENV, SCRAWL_AGENT_HOST_ENV],
+    )
+    .filter(|h| safe_word(h) && !h.starts_with('-'))
+}
+
+/// `HEX_AGENT_OPENCODE` (or silent fallback `SCRAWL_AGENT_OPENCODE`), validated for remote exec.
+pub fn env_agent_opencode() -> Option<String> {
+    first_nonempty(
+        &|name| std::env::var(name).ok(),
+        &[HEX_AGENT_OPENCODE_ENV, SCRAWL_AGENT_OPENCODE_ENV],
+    )
+    .filter(|c| safe_word(c) && !c.starts_with('-'))
 }
 
 /// Safe to put unquoted in a remote shell command (host names, `~/bin/tool` paths).
@@ -245,7 +306,7 @@ fn router_config_from_value(
     config.smart_routing = experiments
         .get(crate::routing::SMART_ROUTING)
         .copied()
-        .unwrap_or(false);
+        .unwrap_or(true);
     config.jev_routing = experiments
         .get(crate::routing::jev::JEV_ROUTING)
         .copied()
@@ -481,6 +542,17 @@ mod tests {
     }
 
     #[test]
+    fn weighing_is_on_by_default_but_jev_is_not() {
+        let config = RouterConfig::default();
+        assert!(config.smart_routing, "weighed clues, not the port ladder");
+        assert!(!config.jev_routing, "Jev still needs opting in");
+        assert!(!config.jev_enabled());
+        // A saved Scrawl config without `experiments` keeps weighing on too.
+        let imported = parse_scrawl_config("{}");
+        assert!(imported.smart_routing && !imported.jev_routing);
+    }
+
+    #[test]
     fn jev_auto_send_needs_confident_and_both_experiments() {
         let mut config = RouterConfig::default();
         assert!(!config.jev_auto_send());
@@ -554,6 +626,52 @@ mod tests {
         assert_eq!(
             serde_json::from_str::<RouterConfig>("{}").unwrap(),
             RouterConfig::default()
+        );
+    }
+
+    #[test]
+    fn hex_agent_env_precedes_scrawl_fallback_and_config() {
+        let mut config = RouterConfig {
+            agent_host: Some("saved-host".into()),
+            agent_opencode: Some("~/saved/opencode".into()),
+            ..RouterConfig::default()
+        };
+        config.apply_agent_env_with(|name| match name {
+            "HEX_AGENT_HOST" => Some("hex-host".into()),
+            "SCRAWL_AGENT_HOST" => Some("legacy-host".into()),
+            "HEX_AGENT_OPENCODE" => Some("~/hex/opencode".into()),
+            "SCRAWL_AGENT_OPENCODE" => Some("~/legacy/opencode".into()),
+            _ => None,
+        });
+        assert_eq!(config.agent_host(), Some("hex-host"));
+        assert_eq!(config.agent_opencode(), "~/hex/opencode");
+
+        let mut fallback = RouterConfig {
+            agent_host: Some("saved-host".into()),
+            agent_opencode: None,
+            ..RouterConfig::default()
+        };
+        fallback.apply_agent_env_with(|name| match name {
+            "HEX_AGENT_HOST" => Some("   ".into()),
+            "SCRAWL_AGENT_HOST" => Some("legacy-host".into()),
+            "SCRAWL_AGENT_OPENCODE" => Some("~/legacy/opencode".into()),
+            _ => None,
+        });
+        assert_eq!(fallback.agent_host(), Some("legacy-host"));
+        assert_eq!(fallback.agent_opencode(), "~/legacy/opencode");
+
+        // Snake-case aliases deserialize cleanly while camelCase remains canonical on save.
+        let parsed: RouterConfig = serde_json::from_str(
+            r#"{"agent_host":"workstation","agent_opencode":"~/bin/opencode"}"#,
+        )
+        .unwrap();
+        assert_eq!(parsed.agent_host(), Some("workstation"));
+        assert_eq!(parsed.configured_agent_opencode(), Some("~/bin/opencode"));
+        let saved = serde_json::to_string(&parsed).unwrap();
+        assert!(saved.contains("\"agentHost\":\"workstation\""), "{saved}");
+        assert!(
+            saved.contains("\"agentOpencode\":\"~/bin/opencode\""),
+            "{saved}"
         );
     }
 }

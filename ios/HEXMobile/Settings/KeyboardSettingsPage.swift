@@ -154,12 +154,10 @@ struct KeyboardSettingsPage: View {
 
             // Layout: mode, languages, Hex key placement, number row.
             SettingsCard {
-                HStack(spacing: 12) {
-                    SettingsRowLabel(
-                        title: String(localized: "Keyboard"),
-                        detail: fullKeyboard ? nil : fullAccessNeed
-                    )
-                    Spacer(minLength: 8)
+                SettingsAdaptiveRow(
+                    title: String(localized: "Keyboard"),
+                    detail: fullKeyboard ? nil : fullAccessNeed
+                ) {
                     SettingsSegments(
                         items: KeyboardChoice.allCases,
                         selected: fullKeyboard ? .full : .dictationBar,
@@ -178,9 +176,7 @@ struct KeyboardSettingsPage: View {
                     SettingsDivider()
 
                     let autoStart = { _ = revision; return settings.dictationBarAutoStart }()
-                    HStack(spacing: 12) {
-                        SettingsRowLabel(title: String(localized: "Auto-start"), detail: autoStart.detail)
-                        Spacer(minLength: 8)
+                    SettingsAdaptiveRow(title: String(localized: "Auto-start"), detail: autoStart.detail) {
                         SettingsSegments(
                             items: DictationBarAutoStart.allCases,
                             selected: autoStart,
@@ -202,9 +198,7 @@ struct KeyboardSettingsPage: View {
                     SettingsDivider()
 
                     let hexOnLeft = { _ = revision; return settings.hexKeyOnLeft }()
-                    HStack(spacing: 12) {
-                        SettingsRowLabel(title: String(localized: "WormaBoard key"))
-                        Spacer(minLength: 8)
+                    SettingsAdaptiveRow(title: String(localized: "WormaBoard key")) {
                         SettingsSegments(
                             items: HexKeySide.allCases,
                             selected: hexOnLeft ? .left : .right,
@@ -303,6 +297,13 @@ struct KeyboardSettingsPage: View {
                     )
 
                     SettingsDivider()
+
+                    SettingsToggleRow(
+                        title: String(localized: "Animate suggestions"),
+                        isOn: binding(\.animateSuggestions)
+                    )
+
+                    SettingsDivider()
                 }
 
                 SettingsToggleRow(
@@ -315,9 +316,7 @@ struct KeyboardSettingsPage: View {
                     SettingsDivider()
 
                     let strength = { _ = revision; return settings.hapticStrength }()
-                    HStack(spacing: 12) {
-                        SettingsRowLabel(title: String(localized: "Strength"))
-                        Spacer(minLength: 8)
+                    SettingsAdaptiveRow(title: String(localized: "Strength")) {
                         SettingsSegments(
                             items: KeyHapticStrength.allCases,
                             selected: strength,
@@ -367,7 +366,7 @@ struct KeyboardSettingsPage: View {
                         confirmingClearEmoji = true
                     } label: {
                         Text("Clear emoji history")
-                            .font(.system(size: 15, weight: .regular))
+                            .font(.body)
                             .foregroundStyle(emojiHistoryEmpty ? HexTheme.textFaint : HexTheme.danger)
                             .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                             .padding(.horizontal, 16)
@@ -385,7 +384,7 @@ struct KeyboardSettingsPage: View {
             }
 
             TextField("Test keyboard…", text: $practiceText, axis: .vertical)
-                .font(.system(size: 15))
+                .font(.body)
                 .foregroundStyle(HexTheme.textBase)
                 .lineLimit(1...4)
                 .padding(.horizontal, 16)

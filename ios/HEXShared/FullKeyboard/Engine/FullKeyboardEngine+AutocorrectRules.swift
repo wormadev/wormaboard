@@ -9,7 +9,7 @@ extension FullKeyboardEngine {
         let language = autocorrect.language, partner = autocorrect.partner?.language
         autocorrect.applyLearning(
             withTypingConfig(journal?.typingLearning(for: language) ?? TypingLearning()).adding(autocorrectRules, language: language),
-            partner: withTypingConfig(journal?.typingLearning(for: partner) ?? TypingLearning()).adding(autocorrectRules, language: partner)
+            partner: partner.map { withTypingConfig(journal?.typingLearning(for: $0) ?? TypingLearning()).adding(autocorrectRules, language: $0) }
         )
     }
 }

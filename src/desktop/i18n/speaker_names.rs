@@ -1,4 +1,4 @@
-//! Labs › Speaker names' strings: the card that turns the lab on. Kept
+//! Speaker names' strings: the row in Meetings › Settings. Kept
 //! beside the main table so it stays under the source cap, like
 //! `meeting_mute`.
 //!
@@ -40,5 +40,13 @@ pub(super) const HUNGARIAN: &[(&str, &str)] = &[
     (
         "Read who is speaking from Slack huddles to name remote speakers in meeting transcripts",
         "A Slack-hívásokból kiolvassa, ki beszél, és névvel jelöli a távoli beszélőket a megbeszélések átirataiban",
+    ),
+];
+
+pub(super) const TURKISH: &[(&str, &str)] = &[
+    ("Speaker names", "Konuşmacı adları"),
+    (
+        "Read who is speaking from Slack huddles to name remote speakers in meeting transcripts",
+        "Toplantı dökümlerinde uzaktaki konuşmacıları adlandırmak için Slack huddle'larında kimin konuştuğunu okuyun",
     ),
 ];

@@ -49,7 +49,7 @@ extension FullKeyboardEngineTests {
     func testSwipedWordsTakeACapitalOnlyWhereApplesKeyboardGivesOne() throws {
         let (field, plane) = try swipeKeyboard()
         field.autocapitalizationType = .sentences
-        plane.engine.autocorrect.loadLexiconEntries([("Bell", "Bell"), ("Will", "Will"), ("Taylor", "Taylor")])
+        plane.engine.autocorrect.loadLexiconEntries([("Bell", "Bell"), ("Will", "Will"), ("Zelda", "Zelda")])
         plane.engine.refreshAutoCapitalization()
         XCTAssertTrue(plane.engine.shift.isUppercase, "an empty field starts a sentence")
         tap(.shift, on: plane)
@@ -76,7 +76,7 @@ extension FullKeyboardEngineTests {
         tap(.layerSwitch(.letters), on: plane)
         swipe("will", on: plane)
         XCTAssertEqual(field.text, "hello \(pick.replacement) the bell will, ring now for. Will", "a capital only after the full stop")
-        XCTAssertEqual(plane.engine.swipeCased("Taylor", capital: false), "Taylor", "a name keeps its capital")
+        XCTAssertEqual(plane.engine.swipeCased("Zelda", capital: false), "Zelda", "a name keeps its capital")
         XCTAssertEqual(plane.engine.swipeCased("Bell", capital: false), "bell")
         XCTAssertEqual(plane.engine.swipeCased("I'm", capital: false), "I'm")
     }
@@ -458,12 +458,35 @@ extension FullKeyboardEngineTests {
         XCTAssertTrue(InputModeListTouch.passes(phase: .cancelled, onKey: true, leftKey: false, appleKeyboardSplits: true))
     }
 
-    func testOnlyTheEnglishSpanishAndArabicLayoutsSwipe() {
+    func testOnlyTheEnglishSpanishAndArabicLayoutsSwipeWhenMoreLanguagesIsOff() {
+        let settings = FullKeyboardSettings()
+        let wasMore = KeyboardBridge.sharedDefaults?.object(forKey: "experiments.swipeMoreLanguages")
+        defer {
+            if let wasMore {
+                KeyboardBridge.sharedDefaults?.set(wasMore, forKey: "experiments.swipeMoreLanguages")
+            } else {
+                KeyboardBridge.sharedDefaults?.removeObject(forKey: "experiments.swipeMoreLanguages")
+            }
+        }
+        KeyboardBridge.sharedDefaults?.removeObject(forKey: "experiments.swipeMoreLanguages")
+
         let view = FullKeyboardView(model: KeyboardViewModel(), target: FixtureTextTarget())
         view.swipeOverride = true
+        // Default on: every layout with an active typing model swipes.
         for language in KeyboardLanguage.allCases {
             view.languageOverride = language
-            XCTAssertEqual(view.plane.swipe != nil, [.english, .spanish, .arabic].contains(language), language.rawValue)
+            XCTAssertEqual(view.plane.swipe != nil, settings.typingModel(for: language) != nil, "default \(language.rawValue)")
+            if let swipe = view.plane.swipe {
+                XCTAssertEqual(swipe.model.language, language.rawValue)
+            }
+        }
+
+        // Explicit false: narrows back to English and Spanish only.
+        settings.swipeMoreLanguages = false
+        for language in KeyboardLanguage.allCases {
+            view.languageOverride = language
+            view.syncSettings()
+            XCTAssertEqual(view.plane.swipe != nil, [.english, .spanish, .arabic].contains(language), "off \(language.rawValue)")
             if let swipe = view.plane.swipe {
                 XCTAssertEqual(swipe.model.language, language.rawValue)
             }
@@ -472,7 +495,7 @@ extension FullKeyboardEngineTests {
         view.swipeOverride = false
         XCTAssertNil(view.plane.swipe, "off when turned off")
         view.swipeOverride = nil
-        XCTAssertEqual(view.plane.swipe != nil, FullKeyboardSettings().swipeTyping)
+        XCTAssertEqual(view.plane.swipe != nil, settings.swipeTyping)
     }
 
     /// On the Duo's split keyboard (unfolded upright) a swipe reads across the middle between

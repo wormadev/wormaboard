@@ -14,9 +14,9 @@ struct PrivacySettingsPage: View {
         SettingsPageScaffold(title: "Privacy") {
             HStack(spacing: 7) {
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption.weight(.medium))
                 Text("Everything stays on this iPhone")
-                    .font(.system(size: 13))
+                    .font(.subheadline)
             }
             .foregroundStyle(HexTheme.textMuted)
             .padding(.horizontal, 16)
@@ -36,7 +36,7 @@ struct PrivacySettingsPage: View {
                 // dictation bar inserts. On until turned off (`TypingJournalSettings`).
                 SettingsToggleRow(
                     title: String(localized: "Learn how I type"),
-                    detail: String(localized: "Learns on this iPhone from your taps and the words you fix in WormaBoard"),
+                    detail: String(localized: "Learns on this iPhone from your taps and the words you use and fix in WormaBoard"),
                     isOn: $learnTyping
                 )
 
@@ -103,7 +103,7 @@ struct PrivacySettingsPage: View {
             if Feedback.isAvailable {
                 SettingsSectionHeader(title: "Feedback")
                 Text("WormaBoard sends nothing unless you tap Send in Send feedback. The form lists exactly what goes with it. Your dictations, what you type and what WormaBoard learned are never included.")
-                    .font(.system(size: 12))
+                    .font(.footnote)
                     .foregroundStyle(HexTheme.textMuted)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 16)
@@ -112,7 +112,7 @@ struct PrivacySettingsPage: View {
             // The one request Hex makes by itself, said as Android's Privacy page says its
             // update check: the model downloads (Parakeet's files, from Hugging Face).
             Text("WormaBoard downloads its own speech models from Hugging Face; that request carries nothing about you or what you say, though Hugging Face sees your internet address, as with any website.")
-                .font(.system(size: 12))
+                .font(.footnote)
                 .foregroundStyle(HexTheme.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 16)
