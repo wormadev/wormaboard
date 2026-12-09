@@ -9,9 +9,9 @@ extension FullKeyboardEngineTests {
         let count = target.cursorIndex
         let spaceStart = point(.space)
         engine.touchBegan(id: 1, at: spaceStart)
+        engine.holdSpace(forTouch: 1)
         let enterPoint = CGPoint(x: spaceStart.x + 12, y: spaceStart.y)
         engine.touchMoved(id: 1, to: enterPoint)
-        engine.holdSpace(forTouch: 1)
         engine.touchMoved(id: 1, to: CGPoint(x: enterPoint.x + 24, y: spaceStart.y))
         engine.touchEnded(id: 1, at: CGPoint(x: enterPoint.x + 24, y: spaceStart.y))
         XCTAssertLessThan(target.cursorIndex, count)

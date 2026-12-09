@@ -3251,21 +3251,13 @@ final class KeyboardLayoutTests: XCTestCase {
             XCTAssertEqual(on.stripFrame, off.stripFrame, describe(on))
             let others = on.keys.filter { !$0.isNumberRow }
             XCTAssertEqual(others.count, off.keys.count, describe(on))
-            // On the 123 page row 1's digits, now above it, give way to #+='s first row.
-            let symbols = KeyboardLayout.characterRows(for: .symbols, language: on.language, letters: on.letters)[0]
-            var symbolsLeft = on.layer == .numbers ? symbols : []
             for (a, b) in zip(others, off.keys) {
-                if b.row == 0, case .character = b.kind, !symbolsLeft.isEmpty {
-                    XCTAssertEqual(a.kind, .character(symbolsLeft.removeFirst()), describe(on))
-                } else {
-                    XCTAssertEqual(a.kind, b.kind, describe(on))
-                }
+                XCTAssertEqual(a.kind, b.kind, describe(on))
                 let shift = b.row < 0 ? 0 : pitch
                 assertSameRect(a.frame, b.frame.offsetBy(dx: 0, dy: shift), "\(describe(on)) \(a.label)")
                 if b.row > 0 { assertSameRect(a.hitFrame, b.hitFrame.offsetBy(dx: 0, dy: shift), "\(describe(on)) \(a.label)") }
             }
 
-            XCTAssertTrue(symbolsLeft.isEmpty, describe(on))
             let digits = on.keys.filter(\.isNumberRow)
             let band = on.layer == .numbers ? ["[", "]", "{", "}", "#", "%", "^", "*", "+", "="] : KeyboardLayout.numberRowDigits
             XCTAssertEqual(digits.map(\.label), band, describe(on))
@@ -3350,7 +3342,7 @@ final class KeyboardLayoutTests: XCTestCase {
                 }
             }
             if layout.layer == .numbers, !layout.isSplit {
-                let three = layout.keys.first { $0.isNumberRow && $0.kind == .character("3") }!
+                let three = layout.key(.character("3"))!
                 let band = CGPoint(x: three.frame.midX, y: layout.metrics.stripArea + layout.metrics.numberRowHeight / 2)
                 XCTAssertEqual(layout.hitTest(band)?.kind, .character("{"), describe(layout))
                 XCTAssertEqual(layout.hitTest(CGPoint(x: three.frame.midX, y: three.frame.minY + 1))?.kind, .character("3"), describe(layout))

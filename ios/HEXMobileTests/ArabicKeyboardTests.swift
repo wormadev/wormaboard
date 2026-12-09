@@ -204,7 +204,8 @@ final class ArabicKeyboardTests: XCTestCase {
     func testModelCompletesLongPrefixesAndBareAlef() throws {
         let model = try model()
         XCTAssertTrue(model.completions(of: "مرحب", after: nil, longest: 24, allowing: { _ in true }).contains("مرحبا"))
-        XCTAssertEqual(model.completions(of: "مرحب", after: nil, allowing: { _ in true }), [], "other languages stop at three letters")
+        XCTAssertTrue(model.completions(of: "المستشف", after: nil, longest: 24, allowing: { _ in true }).contains("المستشفى"))
+        XCTAssertEqual(model.completions(of: "المستشف", after: nil, allowing: { _ in true }), [], "other languages stop at six letters")
         let respellings = ["أ", "إ", "آ"].map { $0 + "نا" }
         XCTAssertEqual(model.completions(of: "انا", respellings: respellings, after: nil, longest: 24, allowing: { _ in true }).first, "أنا")
     }
