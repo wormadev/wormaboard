@@ -133,7 +133,7 @@ struct ExperimentsSettingsPage: View {
 
             // Off by default: nothing reads the clipboard; turning it off deletes what was kept.
             SettingsToggleRow(
-                title: String(localized: "Clipboard history"),
+                title: String(localized: "WormaBoard clipboard history"),
                 detail: String(localized: "Keeps your last 20 copies (text, images and files) on this iPhone. Copies made while the keyboard is hidden: only the last one. Each can ask Allow Paste unless Paste from Other Apps is Allow."),
                 isOn: keyboardBinding(\.clipboardHistory)
             )

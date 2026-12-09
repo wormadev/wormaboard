@@ -115,7 +115,7 @@ struct FullKeyboardSettings {
         static let dictationBarAutoStart = "settings.dictationBarAutoStart"
         static let joinKeyboardWhenUnfolded = "experiments.joinKeyboardWhenUnfolded"
         static let dvorakPunctuation = "experiments.dvorakPunctuation"
-        static let clipboardHistory = "experiments.clipboardHistory"
+        static let clipboardHistory = "experiments.wormaClipboardHistory"
         static let symbolHolds = "experiments.symbolHolds"
         static let domainHolds = "experiments.domainHolds"
         static let manageAutocorrectRules = "experiments.manageAutocorrectRules"
@@ -449,7 +449,7 @@ struct FullKeyboardSettings {
 
     /// Settings › Labs › Clipboard history (off by default): with Full Access the full
     /// keyboard keeps the last texts copied (`ClipboardHistory`). Turning it off deletes them.
-    /// Stored as `experiments.clipboardHistory`.
+    /// Stored as `experiments.wormaClipboardHistory` (upstream's Labs clipboard history owns `experiments.clipboardHistory`).
     var clipboardHistory: Bool {
         get { defaults?.bool(forKey: Key.clipboardHistory) ?? false }
         nonmutating set {
