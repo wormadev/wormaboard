@@ -1086,7 +1086,7 @@ struct KeyboardSurfaceView: View {
 
     private var idleTriggerSpec: (icon: String, title: String, width: CGFloat, isDictate: Bool) {
         switch model.route {
-        case .setUp: ("arrow.up.forward.app.fill", String(localized: "Set up Hex"), 112, false)
+        case .setUp: ("arrow.up.forward.app.fill", String(localized: "Set up WormaBoard"), 112, false)
         case .needsModel: ("mic.fill", String(localized: "Set up"), 88, false)
         case .warm, .inKeyboard, .opensHex: ("mic.fill", String(localized: "Dictate"), 104, true)
         }

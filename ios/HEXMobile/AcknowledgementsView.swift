@@ -54,7 +54,7 @@ struct AcknowledgementsView: View {
             (2020-02-17), by Google and the Google Books Ngram contributors \
             (https://storage.googleapis.com/books/ngrams/books/datasetsv3.html), licensed under \
             Creative Commons Attribution 3.0 Unported \
-            (https://creativecommons.org/licenses/by/3.0/). Hex lowercases and sums counts for \
+            (https://creativecommons.org/licenses/by/3.0/). WormaBoard lowercases and sums counts for \
             1980–2019, filters spellings, selects informative pairs and quantizes probabilities. \
             French and Italian validity lists retain words outside the model used at least 3,000 \
             times; capitalization lists store each word's share of capitalized uses. German, French \
@@ -146,7 +146,7 @@ struct AcknowledgementsView: View {
             probabilities into HXTM v3. The capitalization list is the share of \
             each word the Brazilian counts write with a capital first letter. The validity list holds Brazil's \
             spellings outside the model and Portugal's own spellings from the Portuguese counts, each word's \
-            count quantized to a cost. Hex's own chat words (such as vc, pra and tá) were written for Hex.
+            count quantized to a cost. WormaBoard's own chat words (such as vc, pra and tá) were written for WormaBoard.
             """
         ),
         Entry(
@@ -155,7 +155,7 @@ struct AcknowledgementsView: View {
             English key calibration (en.hxkg) is fitted from the training splits of \
             futo-org/swipe.futo.org (https://huggingface.co/datasets/futo-org/swipe.futo.org) and \
             Leiva et al., How-We-Swipe Shape-writing Dataset (MobileHCI 2021; \
-            https://osf.io/sj67f/). Hex converts touch coordinates, fits per-key Gaussian \
+            https://osf.io/sj67f/). WormaBoard converts touch coordinates, fits per-key Gaussian \
             distributions and quantizes them into HXKG v1; no individual traces are bundled.
 
             MIT License
@@ -250,7 +250,7 @@ struct AcknowledgementsView: View {
         Entry(
             title: "FineWeb, OpenAssistant and Aya",
             body: """
-            Settings › Labs › Smart context autocorrect downloads a typing model that Hex trained \
+            Settings › Labs › Smart context autocorrect downloads a typing model that WormaBoard trained \
             from scratch on text from FineWeb, FineWeb-Edu and FineWeb-2 by Hugging Face \
             (huggingface.co/datasets/HuggingFaceFW/fineweb, fineweb-edu and fineweb-2), made \
             available under the Open Data Commons Attribution License v1.0 \
@@ -258,7 +258,7 @@ struct AcknowledgementsView: View {
             OpenAssistant's oasst1 and oasst2 (huggingface.co/datasets/OpenAssistant/oasst1 and \
             oasst2) and of the Aya Dataset by Cohere Labs \
             (huggingface.co/datasets/CohereLabs/aya_dataset), licensed under the Apache License, \
-            Version 2.0 (apache.org/licenses/LICENSE-2.0). Hex cleaned and sampled the text; the \
+            Version 2.0 (apache.org/licenses/LICENSE-2.0). WormaBoard cleaned and sampled the text; the \
             model holds what it learned from it, not the text itself.
             """
         ),

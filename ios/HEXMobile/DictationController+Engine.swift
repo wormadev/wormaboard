@@ -94,7 +94,7 @@ extension DictationController {
             return
         } else {
             CohereNanoDownload.shared.fail(
-                String(localized: "Not enough memory for the 14-language speech model. Hex is using its usual model.")
+                String(localized: "Not enough memory for the 14-language speech model. WormaBoard is using its usual model.")
             )
         }
     }
@@ -424,7 +424,7 @@ extension DictationController {
             return String(localized: "Not enough memory for the speech model. WormaBoard is using Apple's on-device speech recognition.")
         }
         if (error as? CohereNanoTranscriber.TranscriberError) == .notEnoughMemory {
-            return String(localized: "Not enough memory for the 14-language speech model. Hex is using its usual model.")
+            return String(localized: "Not enough memory for the 14-language speech model. WormaBoard is using its usual model.")
         }
         if (error as? ParakeetUltraTranscriber.TranscriberError) == .notEnoughMemory {
             return String(localized: "Not enough memory for the multilingual model. WormaBoard is using its usual model.")

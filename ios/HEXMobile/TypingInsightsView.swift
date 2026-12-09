@@ -64,7 +64,7 @@ struct TypingInsightsView: View {
             Button(role: .destructive) {
                 confirmingDelete = true
             } label: {
-                Text("Delete what Hex learned")
+                Text("Delete what WormaBoard learned")
                     .font(.subheadline.weight(.medium))
             }
             .disabled(snapshot.isEmpty && disabledFixes.isEmpty && !hasTypingConfigs)

@@ -452,7 +452,7 @@ struct ContentView: View {
                 Button {
                     openURL(HexLinks.appStoreReview)
                 } label: {
-                    SettingsLinkLabel(title: String(localized: "Rate Hex on the App Store"), icon: "star", trailingIcon: "arrow.up.right")
+                    SettingsLinkLabel(title: String(localized: "Rate WormaBoard on the App Store"), icon: "star", trailingIcon: "arrow.up.right")
                 }
                 .buttonStyle(.plain)
 
@@ -514,7 +514,7 @@ struct ContentView: View {
                 color: showRecordingPill ? HexTheme.warmPearl : HexTheme.textBase
             )
 
-            Text("Hex")
+            Text("WormaBoard")
                 .font(.title3.weight(.semibold))
                 .tracking(-0.2)
                 .foregroundStyle(HexTheme.textBase)
@@ -780,7 +780,7 @@ struct ContentView: View {
                             color: showRecordingControls ? HexTheme.warmPearl : HexTheme.textBase
                         )
 
-                        Text("Hex")
+                        Text("WormaBoard")
                             .font(.title3.weight(.semibold))
                             .tracking(-0.2)
                             .foregroundStyle(HexTheme.textBase)

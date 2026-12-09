@@ -248,7 +248,7 @@ struct SetupSheet: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                (monitor.stepsLeft(modelReady: modelReady) == 0 ? Text("Hex is ready") : Text("Finish setup"))
+                (monitor.stepsLeft(modelReady: modelReady) == 0 ? Text("WormaBoard is ready") : Text("Finish setup"))
                     .font(.headline)
                     .tracking(-0.2)
                     .foregroundStyle(HexTheme.textBase)
