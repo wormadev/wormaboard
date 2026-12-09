@@ -685,6 +685,17 @@ final class FullKeyboardView: UIView {
     func keyboardDidAppear() {
         stripView.appearing = false
         syncClipboardHistory()
+        reassertInputModeLanguage()
+    }
+
+    /// iOS ignores a language reported before the keys are on screen and keeps the field's last
+    /// one, so an English keyboard opened after Arabic left the cursor right-to-left until the
+    /// next space-bar switch. Setting it to nil first makes iOS see a change even when the
+    /// value is the same.
+    private func reassertInputModeLanguage() {
+        guard let reportedInputModeLanguage, let hostController else { return }
+        hostController.primaryLanguage = nil
+        hostController.primaryLanguage = reportedInputModeLanguage
     }
 
     /// Releases transient popups and idle Metal panels when the keyboard hides while keeping the
