@@ -89,6 +89,11 @@ struct DictationSettingsPage: View {
         return CustomVocabularySettings().isEnabled
     }
 
+    private var cleanupOn: Bool {
+        _ = revision
+        return CleanupTaggerSettings().isEnabled
+    }
+
     var body: some View {
         SettingsPageScaffold(title: "Dictation", startsAt: opensAtSpeechModel ? Self.speechModelRow : nil) {
             SettingsCard {
@@ -276,6 +281,20 @@ struct DictationSettingsPage: View {
                         }
                     )
                 )
+
+                if cleanupOn {
+                    // The model is 30 MB, so it says where its download stands and lets a
+                    // cellular-only iPhone get it; English cleanup itself runs in the app.
+                    CleanupV3ModelStatus(download: CleanupV3Download.shared)
+
+                    Text("English cleanup runs in the WormaBoard app; in the keyboard, the smaller rules run.")
+                        .font(.footnote)
+                        .foregroundStyle(HexTheme.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 12)
+                        .accessibilityIdentifier("cleanup-tagger-detail")
+                }
 
                 SettingsDivider()
 
