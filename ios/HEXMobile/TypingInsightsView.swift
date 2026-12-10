@@ -1,9 +1,13 @@
 import SwiftUI
 
-/// What Learn how I type has gathered so far, with a way to erase it.
+/// What Learn how I type has gathered so far, with a way to edit individual word fixes or erase all of it.
 struct TypingInsightsView: View {
+    private static let collapsedFixLimit = 5
+
     @State private var snapshot = TypingJournalSnapshot()
     @State private var disabledFixes: Set<String> = []
+    @State private var showingAllFixes = false
+    @State private var editingFix: TypingJournalFix?
     @State private var confirmingDelete = false
 
     var body: some View {
@@ -38,17 +42,26 @@ struct TypingInsightsView: View {
                 }
             }
 
-            if !topFixes.isEmpty {
+            if !allTypingFixes.isEmpty {
                 section("Words you fix most") {
-                    ForEach(topFixes, id: \.label) { fix in
-                        if managesRules {
-                            HStack(spacing: 10) {
-                                row(fix.label, detail: "\(fix.count)×")
-                                fixMenu(typed: fix.typed, final: fix.final)
-                            }
-                        } else {
-                            row(fix.label, detail: "\(fix.count)×")
+                    ForEach(visibleTypingFixes) { fix in
+                        typingFixRow(fix)
+                    }
+                    if allTypingFixes.count > Self.collapsedFixLimit {
+                        Button {
+                            showingAllFixes.toggle()
+                        } label: {
+                            Text(
+                                showingAllFixes
+                                    ? String(localized: "Show fewer")
+                                    : String(localized: "Show all (\(allTypingFixes.count))")
+                            )
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(HexTheme.textMuted)
+                            .padding(.vertical, 2)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -89,6 +102,24 @@ struct TypingInsightsView: View {
             }
         }
         .onAppear(perform: reload)
+        .sheet(item: $editingFix) { fix in
+            TypingFixEditSheet(
+                fix: fix,
+                onSave: { toTyped, toFinal in
+                    TypingJournal.updateTypingFix(
+                        fromTyped: fix.typed,
+                        fromFinal: fix.final,
+                        toTyped: toTyped,
+                        toFinal: toFinal
+                    )
+                    reload()
+                },
+                onRemove: {
+                    TypingJournal.removeTypingFix(typed: fix.typed, final: fix.final)
+                    reload()
+                }
+            )
+        }
     }
 
     private var summary: String {
@@ -135,36 +166,15 @@ struct TypingInsightsView: View {
         return "\(Int(percent))%"
     }
 
-    private var topFixes: [(label: String, typed: String, final: String, count: Int)] {
-        var counts: [String: (typed: String, final: String, count: Int)] = [:]
-        for correction in snapshot.corrections where correction.kind != .undone && correction.kind != .keptTyped && correction.teaches {
-            counts["\(correction.typed) → \(correction.final)", default: (correction.typed, correction.final, 0)].count += 1
-        }
-        return counts.sorted { $0.value.count == $1.value.count ? $0.key < $1.key : $0.value.count > $1.value.count }
-            .prefix(5)
-            .map { (label: $0.key, typed: $0.value.typed, final: $0.value.final, count: $0.value.count) }
+    private var allTypingFixes: [TypingJournalFix] {
+        snapshot.typingFixes
     }
 
-    /// Labs › Manage autocorrect rules: forget one learned pair, or also never make it again.
-    private func fixMenu(typed: String, final: String) -> some View {
-        Menu {
-            Button("Forget this correction") {
-                TypingJournal.forget(typed: typed, final: final)
-                reload()
-            }
-            Button("Never change \(typed) to \(final)", role: .destructive) {
-                AutocorrectRules().block(AutocorrectBlock(typed: typed, correction: final))
-                TypingJournal.forget(typed: typed, final: final)
-                reload()
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(HexTheme.textMuted)
-                .frame(width: 26, height: 26)
-                .background(HexTheme.layer02, in: Circle())
+    private var visibleTypingFixes: [TypingJournalFix] {
+        if showingAllFixes || allTypingFixes.count <= Self.collapsedFixLimit {
+            return allTypingFixes
         }
-        .accessibilityLabel("Manage \(typed) → \(final)")
+        return Array(allTypingFixes.prefix(Self.collapsedFixLimit))
     }
 
     private var missedKeys: [(key: String, direction: String)] {
@@ -206,6 +216,9 @@ struct TypingInsightsView: View {
             .containerURL(forSecurityApplicationGroupIdentifier: KeyboardBridge.appGroup)?
             .appendingPathComponent(TypingJournal.fileName))
         disabledFixes = TypingJournalSettings().disabledDictationFixes
+        if snapshot.typingFixes.count <= Self.collapsedFixLimit {
+            showingAllFixes = false
+        }
     }
 
     private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
@@ -227,5 +240,209 @@ struct TypingInsightsView: View {
                 .font(.footnote)
                 .foregroundStyle(HexTheme.textMuted)
         }
+    }
+
+    private func typingFixRow(_ fix: TypingJournalFix) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                editingFix = fix
+            } label: {
+                HStack(spacing: 8) {
+                    Text(verbatim: fix.label)
+                        .font(.subheadline)
+                        .foregroundStyle(HexTheme.textBase)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    Text("\(fix.count)×")
+                        .font(.footnote)
+                        .foregroundStyle(HexTheme.textMuted)
+                }
+                .frame(minHeight: 30)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "Edit \(fix.label)"))
+            .accessibilityValue("\(fix.count)×")
+
+            Button {
+                TypingJournal.removeTypingFix(typed: fix.typed, final: fix.final)
+                reload()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(HexTheme.textMuted)
+                    .frame(width: 22, height: 22)
+                    .background(HexTheme.layer02, in: Circle())
+                    .frame(width: 30, height: 30, alignment: .trailing)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(String(localized: "Remove \(fix.label)"))
+
+            if managesRules {
+                fixMenu(typed: fix.typed, final: fix.final)
+            }
+        }
+    }
+
+    /// Labs › Manage autocorrect rules: forget one learned pair, or also never make it again.
+    private func fixMenu(typed: String, final: String) -> some View {
+        Menu {
+            Button("Forget this correction") {
+                TypingJournal.forget(typed: typed, final: final)
+                reload()
+            }
+            Button("Never change \(typed) to \(final)", role: .destructive) {
+                AutocorrectRules().block(AutocorrectBlock(typed: typed, correction: final))
+                TypingJournal.forget(typed: typed, final: final)
+                reload()
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(HexTheme.textMuted)
+                .frame(width: 26, height: 26)
+                .background(HexTheme.layer02, in: Circle())
+        }
+        .accessibilityLabel("Manage \(typed) → \(final)")
+    }
+}
+
+private struct TypingFixEditSheet: View {
+    private enum Field {
+        case typed
+        case final
+    }
+
+    let fix: TypingJournalFix
+    let onSave: (String, String) -> Void
+    let onRemove: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var typed: String
+    @State private var final: String
+    @FocusState private var focusedField: Field?
+
+    init(
+        fix: TypingJournalFix,
+        onSave: @escaping (String, String) -> Void,
+        onRemove: @escaping () -> Void
+    ) {
+        self.fix = fix
+        self.onSave = onSave
+        self.onRemove = onRemove
+        _typed = State(initialValue: fix.typed)
+        _final = State(initialValue: fix.final)
+    }
+
+    private var trimmedTyped: String {
+        typed.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var trimmedFinal: String {
+        final.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isValid: Bool {
+        !trimmedTyped.isEmpty && !trimmedFinal.isEmpty && trimmedTyped != trimmedFinal
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    SettingsCard {
+                        fieldRow(
+                            title: String(localized: "Typed"),
+                            text: $typed,
+                            field: .typed,
+                            submitLabel: .next
+                        ) {
+                            focusedField = .final
+                        }
+                        SettingsDivider()
+                        fieldRow(
+                            title: String(localized: "Fixed to"),
+                            text: $final,
+                            field: .final,
+                            submitLabel: .done
+                        ) {
+                            if isValid { save() }
+                        }
+                    }
+
+                    SettingsCard {
+                        Button(role: .destructive) {
+                            onRemove()
+                            dismiss()
+                        } label: {
+                            Text("Remove fix")
+                                .font(.body)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 13)
+                                .contentShape(Rectangle())
+                        }
+                    }
+                }
+                .frame(maxWidth: HexLayout.compactColumn)
+                .padding(.horizontal, HexTheme.pageMargin)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(HexTheme.bgDeep.ignoresSafeArea())
+            .navigationTitle("Edit fix")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(HexTheme.bgDeep, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .fontWeight(.semibold)
+                        .disabled(!isValid)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(HexTheme.bgDeep)
+        .preferredColorScheme(.dark)
+        .onAppear {
+            focusedField = .final
+        }
+    }
+
+    private func fieldRow(
+        title: String,
+        text: Binding<String>,
+        field: Field,
+        submitLabel: SubmitLabel,
+        onSubmit: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(HexTheme.textMuted)
+            TextField(title, text: text)
+                .font(.body)
+                .foregroundStyle(HexTheme.textBase)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($focusedField, equals: field)
+                .submitLabel(submitLabel)
+                .onSubmit(onSubmit)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private func save() {
+        guard isValid else { return }
+        onSave(trimmedTyped, trimmedFinal)
+        dismiss()
     }
 }

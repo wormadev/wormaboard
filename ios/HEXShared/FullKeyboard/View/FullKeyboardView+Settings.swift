@@ -72,6 +72,20 @@ extension FullKeyboardView {
         plane.setNeedsDisplay()
     }
 
+    /// Settings › Labs › Numbers on row 1: an iPhone's top-row letters carry 1 to 0
+    /// (`KeyboardFlicks.onPhone`), which the layout's keys hold, so it is built again. No row
+    /// changes height, so the host is asked for nothing.
+    func syncRowOneNumbers() {
+        let on = FullKeyboardSettings().rowOneNumbers
+        guard KeyboardFlicks.onPhone != on else { return }
+        plane.cancelAllTouches()
+        dismissStyleMenu()
+        KeyboardFlicks.onPhone = on
+        engine.rebuildLayout(cause: "row_one_numbers")
+        plane.setNeedsDisplay()
+        setNeedsLayout()
+    }
+
     /// Settings › Labs › Comma and period keys: a comma and a period join the space bar
     /// on an iPhone's letters page in a text field. No row changes height, so the host is asked
     /// for nothing.
@@ -81,6 +95,17 @@ extension FullKeyboardView {
         plane.cancelAllTouches()
         dismissStyleMenu()
         engine.commaPeriodKeys = on
+        setNeedsLayout()
+    }
+
+    /// Settings › Labs › No comma key: the comma goes and the period stays, on the keys beside
+    /// space and on the 123 and #+= pages.
+    func syncNoCommaKey() {
+        let on = FullKeyboardSettings().noCommaKey
+        guard engine.noCommaKey != on else { return }
+        plane.cancelAllTouches()
+        dismissStyleMenu()
+        engine.noCommaKey = on
         setNeedsLayout()
     }
 
@@ -134,6 +159,7 @@ extension FullKeyboardView {
             engine.deletesSwipedWordsLetterByLetter = kbSettings.deletesSwipedWordsLetterByLetter
             engine.quickAccentsEnabled = kbSettings.quickAccents
             syncHeldExtras()
+            engine.holdSpaceDictates = kbSettings.holdSpaceDictates
             syncEmojiShortcodes()
             let selectionEnabled = kbSettings.twoThumbSelection
             engine.trackpadSelectionState.enabled = selectionEnabled
@@ -168,6 +194,8 @@ extension FullKeyboardView {
             syncDvorakPunctuation()
             syncWormaDictationKey()
             syncCommaPeriodKeys()
+            syncNoCommaKey()
+            syncRowOneNumbers()
             refreshEmojiKey()
             let wantsAutocorrect = kbSettings.autocorrect
             if engine.autocorrect.isEnabled != wantsAutocorrect {
