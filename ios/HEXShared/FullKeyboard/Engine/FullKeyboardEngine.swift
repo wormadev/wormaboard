@@ -202,6 +202,11 @@ final class FullKeyboardEngine {
     /// so letting go types it; sliding into another cell still picks that one.
     var quickAccentsEnabled = false
     var heldExtras = HeldKeyExtras()
+
+    /// Settings › Labs › Punctuation on the period key (off by default): a held period on the
+    /// letters page offers `?` and `!` beside `…` (`AccentCatalog.options`), as SwiftKey's
+    /// does and as Android's period already holds them.
+    var periodPunctuation = false
     /// Whether the keys have the number row's band: its switch is on and this is an iPhone (the
     /// iPad keeps Apple's rows; `KeyboardMetrics.for`).
     var hasNumberRow: Bool { showsNumberRow && pad == nil }

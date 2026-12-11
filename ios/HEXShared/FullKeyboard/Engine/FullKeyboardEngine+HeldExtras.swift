@@ -19,14 +19,16 @@ extension FullKeyboardEngine {
     func heldOptions(for base: String, key: KeyboardKey) -> [String]? {
         AccentCatalog.options(
             for: base, uppercase: isUppercase, language: layout.language, letters: layout.letters,
-            field: layout.field, domains: heldExtras.domains, symbols: holdsSymbols, topRow: key.row == 0
+            field: layout.field, domains: heldExtras.domains, symbols: holdsSymbols, topRow: key.row == 0,
+            periodPunctuation: periodPunctuation && layerState.layer == .letters
         )
     }
 
     func heldArrangement(for base: String, key: KeyboardKey) -> AccentArrangement? {
         AccentCatalog.arrangement(
             for: base, uppercase: isUppercase, language: layout.language, letters: layout.letters,
-            field: layout.field, domains: heldExtras.domains, symbols: holdsSymbols, topRow: key.row == 0
+            field: layout.field, domains: heldExtras.domains, symbols: holdsSymbols, topRow: key.row == 0,
+            periodPunctuation: periodPunctuation && layerState.layer == .letters
         )
     }
 
