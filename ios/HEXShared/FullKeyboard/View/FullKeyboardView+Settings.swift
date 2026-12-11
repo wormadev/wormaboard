@@ -159,6 +159,7 @@ extension FullKeyboardView {
             engine.deletesSwipedWordsLetterByLetter = kbSettings.deletesSwipedWordsLetterByLetter
             engine.quickAccentsEnabled = kbSettings.quickAccents
             syncHeldExtras()
+            engine.periodPunctuation = kbSettings.periodPunctuation
             engine.holdSpaceDictates = kbSettings.holdSpaceDictates
             syncEmojiShortcodes()
             let selectionEnabled = kbSettings.twoThumbSelection

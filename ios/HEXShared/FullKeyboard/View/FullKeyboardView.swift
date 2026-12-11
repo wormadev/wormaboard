@@ -360,6 +360,7 @@ final class FullKeyboardView: UIView {
             engine.deletesSwipedWordsLetterByLetter = initialSettings.deletesSwipedWordsLetterByLetter
             engine.quickAccentsEnabled = initialSettings.quickAccents
             syncHeldExtras()
+            engine.periodPunctuation = initialSettings.periodPunctuation
             engine.holdSpaceDictates = initialSettings.holdSpaceDictates
             syncEmojiShortcodes()
             hidesWordSuggestions = initialSettings.hideWordSuggestions

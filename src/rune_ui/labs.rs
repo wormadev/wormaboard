@@ -27,8 +27,8 @@ use rune::{El, Icon, TextEdit, Tx, row, text};
 pub(super) use self::store::{page, search_field, tabs};
 use super::controls::{self, Paint};
 use super::icons::{
-    BOOK, CAMERA, CIRCLE_X, CLOCK, FOLDER, GLOBE, KEYBOARD, MIC, MOUSE, PANEL, SPARKLES, TERMINAL,
-    TIMER, VOLUME, WAVE,
+    BOOK, CAMERA, CIRCLE_X, CLOCK, FOLDER, GLOBE, KEYBOARD, LANGUAGES, MIC, MOUSE, PANEL, SPARKLES,
+    TERMINAL, TIMER, VOLUME, WAVE,
 };
 use super::sidebar::{NAV_ROW_GAP, NAV_ROW_HEIGHT, VOICE_FILTER_ICON};
 use super::{Pane, Ui};
@@ -730,6 +730,7 @@ fn rows(ui: &Ui) -> Vec<Row> {
         rows.push(row(Feature::MeetingLifecycleEvents, None));
         rows.push(row(Feature::MeetingTags, None));
         rows.push(row(Feature::MeetingRetranscribe, None));
+        rows.push(row(Feature::SpeakerDiarization, None));
     }
     rows.push(row(Feature::VocabularyFiles, Some(&BOOK)));
     rows.push(row(Feature::VocabularySpellings, None));
@@ -744,6 +745,8 @@ fn rows(ui: &Ui) -> Vec<Row> {
     }
     // One key swaps the dictation model with the other saved one, and back.
     rows.push(row(Feature::ModelSwitchShortcut, Some(&KEYBOARD)));
+    // Every OS's dictation runs limit Auto to the languages General lists.
+    rows.push(row(Feature::OnlyMyLanguages, Some(&LANGUAGES)));
     // Every OS's paster can leave a dictation on the clipboard; only macOS's
     // and Windows' can skip the paste.
     rows.push(row(Feature::KeepOnClipboard, None));
@@ -860,6 +863,12 @@ fn rows(ui: &Ui) -> Vec<Row> {
         rows.push(row(Feature::StandaloneSpecialKeys, Some(&KEYBOARD)));
         // Linux's shortcut machine reads it with the listener's options.
         rows.push(row(Feature::TapOrHold, Some(&KEYBOARD)));
+        // Only where the compositor offers `xx-hotkey-v1`, or while it is on.
+        if ui.platform.wayland
+            && (ui.platform.compositor_hotkeys || settings.labs.compositor_shortcuts)
+        {
+            rows.push(row(Feature::CompositorShortcuts, Some(&KEYBOARD)));
+        }
         rows.push(row(Feature::GnomeClipboardRestore, None));
         rows.push(row(Feature::TypedText, Some(&KEYBOARD)));
         rows.push(row(Feature::GnomeMeetingCapsules, None));
@@ -1404,7 +1413,8 @@ mod tests {
     #[test]
     fn a_lab_field_keeps_focus_through_its_draft_saves() {
         type Field = fn(&mut Store) -> &mut TextEdit;
-        let fields: [(Field, fn(&crate::app_settings::LabsSettings) -> &str); 4] = [
+        type Saved = fn(&crate::app_settings::LabsSettings) -> &str;
+        let fields: [(Field, Saved); 4] = [
             (|s| &mut s.phrase, |l| &l.voice_prompt_phrase),
             (|s| &mut s.stop_phrase, |l| &l.stop_phrase_text),
             (|s| &mut s.signature, |l| &l.signature_text),

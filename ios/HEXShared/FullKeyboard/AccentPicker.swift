@@ -4,6 +4,8 @@ import UIKit
 /// (`KeyboardLanguage.letterHolds(on:)`),
 /// else the 123 and #+= pages' list, the system English keyboard's observed long-press options
 /// (iOS 27.2 simulator) unless the language's differ (`KeyboardLanguage.symbolHolds`).
+/// With `periodPunctuation` (Settings › Labs › Punctuation on the period key) a held period
+/// also offers `?` and `!`, as SwiftKey's does.
 nonisolated enum AccentCatalog {
     private static let symbols: [String: [String]] = [
         "0": ["0", "°"],
@@ -44,6 +46,8 @@ nonisolated enum AccentCatalog {
     /// field that `holdsDomains` offers `domains` (`KeyboardDomains`) instead, never capitalized.
     /// `symbols` (Symbols on held keys, letters page) puts a letter's symbol after it, and gives
     /// `.` `periodSymbols`.
+    /// `periodPunctuation` adds the lab's `?` and `!` after the period's own options, where the key
+    /// doesn't already hold them (Spanish's `!` and `?` keys hold ¡ and ¿).
     static func options(
         for base: String,
         uppercase: Bool,
@@ -52,7 +56,8 @@ nonisolated enum AccentCatalog {
         field: KeyboardFieldKind = .text,
         domains: [String] = [],
         symbols showsSymbols: Bool = false,
-        topRow: Bool = false
+        topRow: Bool = false,
+        periodPunctuation: Bool = false
     ) -> [String]? {
         if base == ".", field.holdsDomains, domains.count > 1 { return domains }
         if base == ".", showsSymbols { return periodSymbols }
@@ -61,6 +66,9 @@ nonisolated enum AccentCatalog {
         guard var list = language.letterHolds(on: language.offered(letters))[key] ?? language.symbolHolds[key] ?? symbols[key]
             ?? symbol.map({ _ in [key] }) else {
             return nil
+        }
+        if periodPunctuation, key == ".", !list.contains("?") {
+            list.append(contentsOf: ["!", "?"])
         }
         if uppercase, language == .greek {
             list.removeAll(where: greekWithoutCapitals.contains)
@@ -202,7 +210,8 @@ nonisolated enum AccentCatalog {
         field: KeyboardFieldKind = .text,
         domains: [String] = [],
         symbols showsSymbols: Bool = false,
-        topRow: Bool = false
+        topRow: Bool = false,
+        periodPunctuation: Bool = false
     ) -> AccentArrangement? {
         if let held = options(for: base, uppercase: false, field: field, domains: domains), held == domains {
             // Apple's: the first over the key, then right, left, right… (`.us .edu .com .net .org`).
@@ -223,7 +232,10 @@ nonisolated enum AccentCatalog {
         }
         let key = base.lowercased()
         guard let order = displayOrder(for: language)[key],
-              let options = options(for: key, uppercase: false, language: language, letters: letters) else { return nil }
+              let options = options(
+                  for: key, uppercase: false, language: language, letters: letters,
+                  periodPunctuation: periodPunctuation
+              ) else { return nil }
         var rows = order.split(separator: "|").map { $0.split(separator: " ").map(String.init) }
         let all = rows.flatMap { $0 }
         guard all.count == options.count, Set(all) == Set(options) else { return nil }
