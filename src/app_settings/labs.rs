@@ -28,6 +28,34 @@ impl CapsLockLight {
     }
 }
 
+/// Which rows lead with an icon under Labs › New settings layout.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SettingsRowsIcons {
+    /// Every row that has an icon shows it.
+    #[default]
+    All,
+    /// Only General's groups of unlike rows (Transcription, App, Agents) keep
+    /// theirs; the rest read by their heading.
+    Limited,
+    /// No row shows an icon.
+    None,
+}
+
+impl SettingsRowsIcons {
+    /// Every choice, in the order the window shows them.
+    pub const ALL: [Self; 3] = [Self::All, Self::Limited, Self::None];
+
+    /// The English label the window shows.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Limited => "Limited",
+            Self::None => "None",
+        }
+    }
+}
+
 /// How a normal dictation's text is written (Labs › Dictation style): the
 /// iPhone app's four styles. Every choice is punctuation and case rules
 /// only, with no model.
@@ -279,6 +307,10 @@ pub struct LabsSettings {
     pub appearance: bool,
     /// Which appearance the window shows while `appearance` is on.
     pub appearance_theme: AppearanceTheme,
+    /// Settings' sidebar grows a search field at its top, whose results
+    /// replace the sidebar's items until it's cleared (Labs › Inline settings search in
+    /// sidebar).
+    pub sidebar_search: bool,
     /// A paste restores the clipboard through a running XWayland on Wayland desktops without data-control, such as GNOME (Linux, issue 1111).
     pub gnome_clipboard_restore: bool,
     /// A shortcut runs the focused app's Output steps on the text already
@@ -421,6 +453,14 @@ pub struct LabsSettings {
     /// Auto picks only among `auto_languages` on a model that can be
     /// limited (Labs › Only my languages).
     pub only_my_languages: bool,
+    /// Every settings view in flat groups, with General grouped by job, plainer
+    /// names and one-click controls (Labs › New settings layout).
+    pub settings_rows: bool,
+    /// Labs › New settings layout: which rows lead with an icon.
+    pub settings_rows_icons: SettingsRowsIcons,
+    /// Labs › New settings layout: the agent setup on General is finished
+    /// (a prompt was copied), so its steps fold away.
+    pub settings_rows_agents_done: bool,
     /// The languages Labs › Only my languages limits Auto to, as language
     /// codes, for every model; each model reads the ones it supports, and
     /// none of them leaves Auto as it was.
@@ -716,6 +756,7 @@ impl Default for LabsSettings {
             middle_mouse_dictation: false,
             appearance: false,
             appearance_theme: AppearanceTheme::System,
+            sidebar_search: false,
             gnome_clipboard_restore: false,
             typed_text: false,
             notch_indicator: false,
@@ -738,6 +779,9 @@ impl Default for LabsSettings {
             vocabulary_spellings: false,
             sound_alike_vocabulary: false,
             only_my_languages: false,
+            settings_rows: false,
+            settings_rows_icons: SettingsRowsIcons::All,
+            settings_rows_agents_done: false,
             auto_languages: Vec::new(),
             annotate_agent_tools: false,
             annotate_agent_install: false,
