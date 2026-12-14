@@ -62,6 +62,8 @@ mod routing;
 mod russian;
 mod screenshots;
 mod settings;
+mod settings_rows;
+mod settings_search;
 mod shortcut_paste;
 mod shortcut_picks_mode;
 mod signature;
@@ -381,6 +383,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(vocabulary_spellings::TRANSLATIONS)
         .chain(sound_alike_vocabulary::TRANSLATIONS)
         .chain(only_my_languages::TRANSLATIONS)
+        .chain(settings_rows::TRANSLATIONS)
         .chain(shortcut_picks_mode::TRANSLATIONS)
         .chain(compositor_shortcuts::TRANSLATIONS)
         .chain(history_actions::TRANSLATIONS)
@@ -388,6 +391,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         .chain(speaker_diarization::TRANSLATIONS)
         .chain(cleanup_language::TRANSLATIONS)
         .chain(settings::TRANSLATIONS)
+        .chain(settings_search::TRANSLATIONS)
         .chain(sound_server::TRANSLATIONS)
 }
 
@@ -685,6 +689,7 @@ mod tests {
         include_str!("../rune_ui/activity.rs"),
         include_str!("../rune_ui/agent_card.rs"),
         include_str!("../rune_ui/agent_card/sheet.rs"),
+        include_str!("../rune_ui/agent_card/tutorial.rs"),
         include_str!("../rune_ui/drop_transcribe.rs"),
         include_str!("../rune_ui/meetings/again.rs"),
         include_str!("../rune_ui/explainer.rs"),
@@ -693,8 +698,11 @@ mod tests {
         include_str!("../rune_ui/general/chinese.rs"),
         include_str!("../rune_ui/general/extra_shortcuts.rs"),
         include_str!("../rune_ui/general/page.rs"),
+        include_str!("../rune_ui/general/page_v2.rs"),
         include_str!("../rune_ui/find_popover.rs"),
         include_str!("../rune_ui/find_popover/catalog.rs"),
+        include_str!("../rune_ui/find_popover/rank.rs"),
+        include_str!("../rune_ui/find_popover/sidebar.rs"),
         include_str!("../rune_ui/history.rs"),
         include_str!("../rune_ui/history/heatmap.rs"),
         include_str!("../rune_ui/history/stats.rs"),
@@ -822,10 +830,11 @@ mod tests {
         include_str!("../voice_remote/hud.rs"),
     ];
 
-    /// The string literals passed to `tr`, `tr_fill`, and `tr_named`.
+    /// The string literals passed to `tr`, `tr_fill`, `tr_named`, and
+    /// `tr_both`.
     fn translated_literals(source: &str) -> Vec<String> {
         let mut literals = Vec::new();
-        for call in ["tr(", "tr_fill(", "tr_named("] {
+        for call in ["tr(", "tr_fill(", "tr_named(", "tr_both("] {
             for (start, _) in source.match_indices(call) {
                 let preceded_by_ident = source[..start]
                     .chars()
