@@ -88,7 +88,7 @@ extension FullKeyboardEngineTests {
         type("flat 12b at 9pm")
         XCTAssertEqual(engine.layout.layer, .letters, "the digits never leave the letters page")
         tap(.layerSwitch(.numbers))
-        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), ["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], "the 123 page's row 1 is the digits")
+        XCTAssertEqual(engine.layout.keys.filter(\.isNumberRow).map(\.label), KeyboardLayout.numberRowDigits, "the 123 page's digits stay in the band")
         tap(.character(","))
         type(" call ")
         tap(.layerSwitch(.numbers))

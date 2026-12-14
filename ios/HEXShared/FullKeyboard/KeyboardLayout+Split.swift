@@ -22,7 +22,10 @@ extension KeyboardLayout {
     ) -> (keys: [KeyboardKey], split: SplitGeometry) {
         typealias G = SplitGeometry
         // Dvorak splits like the other layouts, delete ending row 3 (Apple's split Dvorak unobserved).
-        let rows = characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey)
+        let rows = rowsUnderNumberRow(
+            characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey),
+            layer: layer, language: language, metrics: m
+        )
         // Settings › Labs › Dvorak punctuation: on the split keyboard, a URL, email or web search
         // field keeps its field-specific punctuation beside space, so its row 1 stays Apple's.
         let punctuation = layer == .letters && letters == .dvorak && dvorakPunctuation

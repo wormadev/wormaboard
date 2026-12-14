@@ -12,11 +12,16 @@ extension KeyboardLayout {
         metrics.numberRowHeight > 0
     }
 
-    /// What the band holds on a page: 1 to 0 on the letters and #+= pages, which have no digits
-    /// of their own. The 123 page's row 1 is those digits, so its band holds the #+= page's row 1
-    /// ([ ] { } # % ^ * + =), as Apple's 13-inch iPad keyboard puts those symbols right under its
-    /// number row on its 123 page (iPadOS 27.2 simulator). None of them is on the 123 page already.
+    /// What the band holds on a page: 1 to 0 on the letters and #+= pages, and the 123 page's
+    /// own digits on that page, so the digits stay on top from page to page (`rowsUnderNumberRow`).
     static func numberRowKeys(for layer: KeyboardLayer, language: KeyboardLanguage) -> [String] {
-        layer == .numbers ? characterRows(for: .symbols, language: language)[0] : numberRowDigits
+        layer == .numbers ? characterRows(for: .numbers, language: language)[0] : numberRowDigits
+    }
+
+    /// The page's rows under the band: on the 123 page the digits moved up into the band, so
+    /// row 1 takes the #+= page's row 1 ([ ] { } # % ^ * + =), none of it on the 123 page already.
+    static func rowsUnderNumberRow(_ rows: [[String]], layer: KeyboardLayer, language: KeyboardLanguage, metrics: KeyboardMetrics) -> [[String]] {
+        guard layer == .numbers, drawsNumberRow(metrics) else { return rows }
+        return [characterRows(for: .symbols, language: language)[0]] + rows.dropFirst()
     }
 }

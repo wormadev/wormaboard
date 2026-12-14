@@ -1052,7 +1052,10 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         noCommaKey: Bool = false
     ) -> [KeyboardKey] {
         let innerWidth = width - 2 * inset
-        let rows = characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey)
+        let rows = rowsUnderNumberRow(
+            characterRows(for: layer, language: language, letters: letters, noComma: noCommaKey),
+            layer: layer, language: language, metrics: m
+        )
         let dvorak = layer == .letters && letters == .dvorak
         // Settings › Labs › Dvorak punctuation: on the joined keyboard, row 1 keeps `,` and `.`
         // across plain text, web search, URL and email fields so `.` never jumps between row 1
