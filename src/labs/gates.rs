@@ -613,11 +613,21 @@ pub fn annotate_pointer_screen() -> bool {
     feature_on(Feature::AnnotatePointerScreen)
 }
 
-/// The screenshot shortcut takes an area or a window (macOS; read by the
-/// session tap on each key press, so nothing runs while it is off).
+/// The capture toolbar shortcut opens capture, and the direct area/window
+/// shortcuts capture at once (macOS; read by the session tap on each key
+/// press, so nothing runs while it is off).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn screenshots() -> bool {
     feature_on(Feature::Screenshots)
+}
+
+/// Labs › Screen recording: independent screen recording, needing neither
+/// Annotate nor Labs › Screenshots (macOS, Windows and Linux capture builds;
+/// read where recording starts and stops, in the toolbar, and by settings
+/// pages and shortcuts).
+#[cfg_attr(not(hex_capture), allow(dead_code))]
+pub fn screen_recording() -> bool {
+    feature_on(Feature::ScreenRecording)
 }
 
 /// Labs › Auto-close screenshot cards: a screenshot card left alone closes
