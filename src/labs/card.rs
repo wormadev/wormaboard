@@ -136,6 +136,8 @@ impl Feature {
             Self::ToggleStopImmediately => "Stop immediately in Toggle mode",
             Self::MeetingExcludeDictation => "Leave dictation out of meetings",
             Self::Translate => "Translate",
+            Self::WindowsProxySignIn => "Sign in to proxies with Windows",
+            Self::LocalOcr => "Read text from screen",
         }
     }
 
@@ -517,6 +519,12 @@ impl Feature {
                 "While a meeting records, Hex leaves your microphone out of it while you dictate. The call's audio keeps recording."
             }
             Self::Translate => "Translate your speech into another language.",
+            Self::WindowsProxySignIn => {
+                "When your network's proxy asks for a sign-in, Hex signs in with your Windows account so model downloads get through."
+            }
+            Self::LocalOcr => {
+                "Read text from the focused window screenshot with local OCR and add it as dictation context"
+            }
         }
     }
 }
