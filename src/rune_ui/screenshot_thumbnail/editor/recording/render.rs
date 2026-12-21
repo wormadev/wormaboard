@@ -62,6 +62,7 @@ impl Recording {
             strip: slots.timeline,
             words: slots.footer,
             fit,
+            ..Layout::default()
         }
     }
 
@@ -75,15 +76,28 @@ impl Recording {
         reduced: bool,
     ) -> El {
         let layout = self.slots(editor);
-        let mut preview = zoom::panel_shot(
-            editor,
-            el().key("shot")
-                .w_full()
-                .h_full()
-                .fill(p.k.c.black)
-                .pixels_fit(shot.image.pixels(), SurfaceFit::Fit),
-        );
-        if !editor.zooming()
+        let current = self.picture_current(clip);
+        let mut preview = el().key("shot").w_full().h_full().fill(p.k.c.black);
+        if current {
+            preview = preview.pixels_fit(shot.image.pixels(), SurfaceFit::Fit);
+        }
+        #[cfg(target_os = "macos")]
+        if !current {
+            let message = if self.picture.failed {
+                tr("Couldn't play recording")
+            } else {
+                tr("Updating preview…")
+            };
+            preview = preview.fill(p.k.c.bg_base).center().child(
+                rune::text(message)
+                    .role("status")
+                    .font(p.description())
+                    .color(p.muted()),
+            );
+        }
+        let mut preview = zoom::panel_shot(editor, preview);
+        if current
+            && !editor.zooming()
             && let Some(player) = clip.movie()
         {
             preview = preview.child(
@@ -123,6 +137,10 @@ impl Recording {
         let footer = layout.footer[1] - POPOVER_GAP;
         let dispatch = Editor::recording_panel;
         match &self.open {
+            Some(Action::Layers) => panel.child(
+                panels::layers(p, self.edit.layers, translate, dispatch)
+                    .absolute(left + width - panels::AUDIO_W, top + height + POPOVER_GAP),
+            ),
             Some(Action::Audio) => panel.child(
                 panels::audio(p, &self.tracks(), translate, dispatch)
                     .absolute(left + width - panels::AUDIO_W, top + height + POPOVER_GAP),
@@ -145,7 +163,6 @@ impl Recording {
                         Sessions::Ready(items) => panels::Sessions::Ready(items),
                     },
                 };
-                let y = footer - search.height();
                 panel.child(
                     panels::send_to(
                         p,
@@ -154,7 +171,7 @@ impl Recording {
                         translate,
                         dispatch,
                     )
-                    .absolute(send_popover_x(p, layout), y),
+                    .absolute(send_popover_x(p, layout), footer - panels::SEND_H),
                 )
             }
             _ => panel,
@@ -203,6 +220,9 @@ impl Recording {
         let frames = self
             .decoded_strip(clip, layout.timeline[2])
             .unwrap_or_else(|| {
+                if !self.picture_current(clip) {
+                    return Vec::new();
+                }
                 clip.frames
                     .iter()
                     .map(|(ms, shot)| timeline::Frame {
@@ -295,4 +315,64 @@ fn send_popover_x(p: Paint, layout: shell::Layout) -> f32 {
     let edge = layout.header[0];
     let max_x = (width - edge - panels::SEND_W).max(edge);
     (send_right - panels::SEND_W).clamp(edge, max_x)
+}
+
+#[test]
+fn send_menu_stays_above_its_button_as_sessions_arrive_and_filter() {
+    use super::super::{Dest, tests::shot, view};
+
+    let mut clip = Clip::new(
+        "Example.mp4".into(),
+        4500,
+        vec![(0, shot([88, 46], 1.0))],
+        vec![],
+    );
+    clip.pixels = [880, 460];
+    let mut editor = Editor::default();
+    editor.load_clip(clip, [1200.0, 960.0]);
+    editor.start_recording_editor();
+    let mut rt = crate::rune_ui::offscreen::runtime(
+        editor,
+        view::view,
+        (1200.0, 960.0),
+        rune::Env {
+            system_dark: true,
+            scale: 2.0,
+        },
+        rune::text::TextSystem::new(rune_theme_opencode::FONTS, rune_theme_opencode::FAMILIES),
+    );
+    rt.settle_all();
+    rt.click("recording-send-button");
+    rt.frame(0.0);
+    let bounds = |rt: &rune::Runtime<Editor>| {
+        ["recording-send", panels::SEARCH_KEY].map(|key| rt.presented(key).unwrap().0)
+    };
+    let loading = bounds(&rt);
+    let [_, y, _, h] = loading[0];
+    let button = rt.presented("recording-send-button").unwrap().0;
+    assert!((button[1] - y - h - POPOVER_GAP).abs() < 1.0);
+
+    rt.update(|s, tx| {
+        s.send.as_mut().unwrap().sessions = Sessions::Ready(
+            (0..10)
+                .map(|i| Dest {
+                    name: format!("Session {i}"),
+                    session: i.to_string(),
+                    folder: None,
+                })
+                .collect(),
+        );
+        tx.animated();
+    });
+    rt.frame(1.0 / 60.0);
+    assert_eq!(bounds(&rt), loading);
+    rt.settle_all();
+    assert_eq!(bounds(&rt), loading);
+    rt.key(rune::KeyEvent {
+        key: rune::Key::Text("z".into()),
+        mods: rune::Mods::NONE,
+    });
+    rt.frame(0.0);
+    assert_eq!(rt.state.recording.as_ref().unwrap().search.text, "z");
+    assert_eq!(bounds(&rt), loading);
 }

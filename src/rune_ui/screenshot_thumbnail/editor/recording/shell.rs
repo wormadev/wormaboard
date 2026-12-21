@@ -6,7 +6,7 @@ mod transport;
 use rune::tok::space;
 use rune::{Anim, Cursor, El, Key, TextEdit, Tx, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, TextInput};
-use rune_theme_opencode::icons::{CHEVRON_DOWN, SLIDERS};
+use rune_theme_opencode::icons::{CHEVRON_DOWN, EYE, SLIDERS};
 
 use crate::rune_ui::capture_capsule::surface::measure;
 use crate::rune_ui::controls::{METRICS, Paint};
@@ -121,9 +121,11 @@ impl Metrics {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Action {
+    Close,
     Rename(String),
     Reset,
     Audio,
+    Layers,
     Rate,
     Loop,
     Previous,
@@ -341,24 +343,43 @@ fn header<S: 'static>(p: Paint, layout: Layout, d: &Data<'_>, b: &Bindings<S>) -
     } else {
         p.k.ty.text_xsmall
     });
-    let mut right = w;
+    let close_x = w - BUTTON;
+    let mut right = if stacked { w } else { close_x - HEADER_GAP };
     let mut bar = el().key("recording-header");
-    if d.audio {
-        let audio = tr("Audio");
-        let show_label = !compact || stacked;
-        let mut button = Button::new(audio)
+    for (action, key, title, help, glyph) in [
+        (
+            Action::Audio,
+            "recording-audio-button",
+            tr("Audio"),
+            tr("Audio controls"),
+            &SLIDERS,
+        ),
+        (
+            Action::Layers,
+            "recording-layers-button",
+            tr("Layers"),
+            tr("Layers"),
+            &EYE,
+        ),
+    ] {
+        if action == Action::Audio && !d.audio {
+            continue;
+        }
+        let show_label = !compact || (stacked && width > NARROW);
+        let mut button = Button::new(title)
             .variant(ButtonVariant::Ghost)
-            .expanded(d.open == Some(Action::Audio))
-            .on_press(move |s: &mut S, tx: &mut Tx| dispatch(s, Action::Audio, tx));
+            .disabled(action == Action::Layers && d.busy)
+            .expanded(d.open.as_ref() == Some(&action))
+            .on_press(move |s: &mut S, tx: &mut Tx| dispatch(s, action.clone(), tx));
         let mut size = 2.0 * HEADER_BUTTON_PAD + METRICS.icon;
         if show_label {
             let font = p.k.ty.ui_compact;
-            size += space::S1 + measure(audio, font).ceil();
+            size += space::S1 + measure(title, font).ceil();
             button = button
-                .label_with(move |_, ink| text(audio).font(font).color(ink).single_line())
-                .leading(icon(&SLIDERS, METRICS.icon).color(p.muted()));
+                .label_with(move |_, ink| text(title).font(font).color(ink).single_line())
+                .leading(icon(glyph, METRICS.icon).color(p.muted()));
         } else {
-            button = button.label_with(move |_, ink| icon(&SLIDERS, METRICS.icon).color(ink));
+            button = button.label_with(move |_, ink| icon(glyph, METRICS.icon).color(ink));
         }
         if !compact {
             size += space::S1 + 14.0;
@@ -368,9 +389,9 @@ fn header<S: 'static>(p: Paint, layout: Layout, d: &Data<'_>, b: &Bindings<S>) -
         bar = bar.child(
             button
                 .build(p.k)
-                .key("recording-audio-button")
-                .label(tr("Audio controls"))
-                .help(tr("Audio controls"))
+                .key(key)
+                .label(help)
+                .help(help)
                 .px(HEADER_BUTTON_PAD)
                 .gap(space::S1)
                 .absolute(right, h - BUTTON)
@@ -413,8 +434,21 @@ fn header<S: 'static>(p: Paint, layout: Layout, d: &Data<'_>, b: &Bindings<S>) -
                 .size(size, BUTTON),
         );
     }
-    let available = if stacked { w } else { right - HEADER_GAP };
+    let available = if stacked { close_x } else { right } - HEADER_GAP;
+    let close = tr("Close");
     bar.child(filename(p, d, b, available).absolute(0.0, 0.0))
+        .child(
+            IconButton::new(p.k.glyph.close)
+                .variant(IconButtonVariant::GhostMuted)
+                .side(BUTTON)
+                .label(close)
+                .help(close)
+                .disabled(d.busy)
+                .on_press(move |s: &mut S, tx: &mut Tx| dispatch(s, Action::Close, tx))
+                .build(p.k)
+                .key("recording-close")
+                .absolute(close_x, 0.0),
+        )
 }
 
 fn footer<S: 'static>(p: Paint, width: f32, d: &Data<'_>, b: &Bindings<S>) -> El {
