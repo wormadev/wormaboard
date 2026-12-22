@@ -221,11 +221,13 @@ define_features! {
         "screenshots.hide_desktop_icons",
         "screenshots.toolbar_position",
         "screenshots.stack_corner",
+        "screenshots.stack_order",
         "screenshots.save_file",
         "screenshots.copy_file",
         "screenshots.quick_access",
         "screenshots.auto_close",
         "screenshots.confirm_delete",
+        "screenshots.dismiss_hint_shown",
         "screenshots.destination",
         "screenshots.show_clicks",
         "screenshots.show_shortcuts",
@@ -290,6 +292,7 @@ define_features! {
     MeetingApiStatus => labs(meeting_api_status), "meeting-api-status", Meetings, Everyone, EVERY, 20261204;
     MiddleMouseDictation => labs(middle_mouse_dictation), "middle-mouse-dictation", Shortcuts, Everyone, MACOS, 20261125;
     ScreenshotAutoClose => labs(screenshot_auto_close), "screenshot-auto-close", Annotate, Everyone, MACOS, 20261130;
+    ScreenshotCopyCloses => labs(screenshot_copy_closes), "screenshot-copy-closes", Annotate, Everyone, MACOS, 20261222;
     HideMeetingMenuBarTimer => labs(hide_meeting_menu_bar_timer), "hide-meeting-menu-bar-timer", Meetings, Everyone, MACOS, 20261130;
     DictationMenu => labs(dictation_menu), "dictation-menu", Shortcuts, Everyone, MACOS, 20261130;
     LiquidGlassHud => labs(liquid_glass_hud), "liquid-glass-hud", Dictation, Everyone, MACOS, 20261130;
