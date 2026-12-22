@@ -1,6 +1,7 @@
 //! Recent captures stack inward from the selected display corner.
-//! Each stays until dismissed, or with Labs › Auto-close
-//! screenshot cards on, until it has sat [`AUTO_CLOSE_S`] untouched. A click
+//! Each stays until dismissed, or with auto-close on (on by default in dev
+//! builds, Labs › Auto-close screenshot cards in stable), until it has sat
+//! [`AUTO_CLOSE_S`] untouched. A click
 //! opens one in the editor, a drag carries its file out, ✕ closes it, and
 //! a right-click offers the rest. While the pointer is on a card, its keys work
 //! (`screenshots::key` takes them in the session tap): ⌘C copies, ⌘S shows
@@ -39,7 +40,7 @@ pub(crate) use stack_host::reconcile_stack;
 mod stack_tests;
 
 use std::cell::Cell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
@@ -71,9 +72,10 @@ const LEAVE_S: f64 = 0.26;
 /// How long a note such as "Copied" shows on its card.
 const NOTE_S: f64 = 1.6;
 /// How long a resting card waits, with the pointer off it, no note on it and
-/// not open in the editor, before it closes itself while Labs › Auto-close
-/// screenshot cards is on: about as long as macOS's own floating thumbnail.
-const AUTO_CLOSE_S: f64 = 5.0;
+/// not open in the editor, before it closes itself while auto-close is on:
+/// long enough to come back to a shot, short enough that cards don't pile up
+/// in the corner.
+const AUTO_CLOSE_S: f64 = 30.0;
 
 /// How many closed cards Restore Last Capture can bring back.
 const RECENT: usize = 10;
@@ -140,6 +142,17 @@ pub(crate) struct Recording {
     pub(crate) has_audio: bool,
     /// The words said over it, for the editor.
     pub(crate) words: Vec<editor::clip::Word>,
+}
+
+/// Whether `a` and `b` name the same recording file.
+fn same_recording(a: &Path, b: &Path) -> bool {
+    if a == b {
+        return true;
+    }
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
 }
 
 /// A delivery-owned guard keeps temporary URLs alive across asynchronous handoffs.
@@ -236,6 +249,8 @@ pub(crate) enum CardKey {
     Edit,
     /// Right-click: Open in Preview (macOS) or the default viewer.
     Preview,
+    /// Recording only: open the movie in the default player.
+    Play,
     Pin,
     /// ⌘W or Escape.
     Close,
@@ -262,6 +277,8 @@ pub(crate) struct Cards {
     focused: Option<u64>,
     menu: Option<u64>,
     file_drag: Option<u64>,
+    /// The file drag began on one of the card's buttons.
+    action_drag: bool,
     deletion: Option<stack_delete::Deletion>,
     /// The cards closed last, the newest last, at most [`RECENT`].
     closed: Vec<Entry>,
@@ -517,6 +534,8 @@ impl Cards {
         match key {
             CardKey::Edit => self.open(id, tx),
             CardKey::Preview => files::open_in_preview(path),
+            CardKey::Play if recording => files::open_in_player(path),
+            CardKey::Play => {}
             CardKey::Close | CardKey::Keep => self.close(id, tx),
             CardKey::Copy => files::copy(
                 path,
@@ -528,7 +547,9 @@ impl Cards {
             CardKey::Reveal => files::reveal(&path),
             CardKey::Trash => self.ask_delete(id, tx),
             #[cfg(target_os = "macos")]
-            CardKey::Pin if !recording => crate::rune_ui::screenshot_pin::open(path),
+            CardKey::Pin if !recording => {
+                crate::rune_ui::screenshot_pin::open(path);
+            }
             CardKey::Pin => {}
         }
     }
@@ -564,6 +585,20 @@ impl Cards {
             None => editor::open_from_card(path, preview, from),
         }
         tx.wake_after(Duration::ZERO);
+    }
+
+    /// Updates the words on every recording card backed by `movie`.
+    fn update_recording_words(&mut self, movie: &Path, words: Vec<editor::clip::Word>) -> bool {
+        let mut changed = false;
+        for card in self.cards.iter_mut().chain(self.closed.iter_mut()) {
+            if let Some(recording) = &mut card.shot.recording
+                && same_recording(&card.shot.path, movie)
+            {
+                recording.words = words.clone();
+                changed = true;
+            }
+        }
+        changed
     }
 
     /// Card `id` lent to the editor, still showing until the editor draws
@@ -637,6 +672,21 @@ fn lend(id: u64, lent: Lent) {
     tests::LENT.with(|lent_now| lent_now.borrow_mut().push((id, lent)));
 }
 
+/// Pushes late-arriving words to a matching recording card and the open editor.
+#[allow(dead_code)]
+pub(crate) fn update_recording_words(movie: &Path, words: Vec<editor::clip::Word>) {
+    if let Some(cards) = CARDS.get() {
+        let movie_for_cards = movie.to_path_buf();
+        let words_for_cards = words.clone();
+        cards.update(move |s, tx| {
+            if s.update_recording_words(&movie_for_cards, words_for_cards) {
+                tx.wake_after(Duration::ZERO);
+            }
+        });
+    }
+    editor::update_recording_words(movie, words);
+}
+
 /// Follows `capture.show_overlays_in_recordings` on the thumbnail cards overlay.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn show_in_recordings(shown: bool) {
@@ -660,8 +710,9 @@ fn poll(s: &mut Cards, now: f64, tx: &mut Tx) -> bool {
     step(s, now, tx, crate::labs::screenshot_auto_close())
 }
 
-/// One poll of the cards at `now`; `auto_close` is Labs › Auto-close
-/// screenshot cards, read each poll so turning it off keeps every card.
+/// One poll of the cards at `now`; `auto_close` is
+/// `labs::screenshot_auto_close`, read each poll so turning it off keeps
+/// every card.
 fn step(s: &mut Cards, now: f64, tx: &mut Tx, auto_close: bool) -> bool {
     s.now = now;
     let dt = flight::tick(&mut s.stepped, now);
@@ -735,6 +786,7 @@ fn step(s: &mut Cards, now: f64, tx: &mut Tx, auto_close: bool) -> bool {
         // pointer off it, no note on it, and not open in the editor.
         let waiting = auto_close
             && card.lent == Lent::No
+            && (card.lease.is_none() || card.restorable_lease)
             && hovered != Some(card.id)
             && s.focused != Some(card.id)
             && deleting != Some(card.id)

@@ -49,7 +49,7 @@ use rune::{AppHandle, Phase, Tx, WindowHandle};
 use rune::{Key, KeyEvent};
 
 use self::clip::Clip;
-use self::export::{Export, deliver, load_sessions};
+use self::export::{Export, ExportGuard, deliver, load_sessions};
 use self::marks::{Ink, Mark, Rect, Tool};
 use self::shortcuts::on_key;
 #[cfg(test)]
@@ -58,6 +58,9 @@ use crate::app_settings::{ExportSize, ScreenshotFormat};
 use crate::desktop::file_dialog;
 use crate::desktop::i18n::{tr, tr_fill};
 use crate::rune_ui::capture_capsule::surface::CHIP_H;
+#[cfg(target_os = "macos")]
+pub(crate) use clip::open_recording_progressive;
+pub(crate) use clip::update_recording_words;
 pub(crate) use narration::Narration;
 use narration::{GENERATION, OPEN};
 #[cfg(target_os = "macos")]
@@ -184,6 +187,8 @@ pub(crate) struct Editor {
     /// A recording's export under way: the button pressed and the share
     /// done. Another waits until it's over.
     exporting: Option<(Pressed, f32)>,
+    /// An export is running, including one whose button shows no progress.
+    export_in_flight: bool,
     /// The macOS display ID the editor is currently pinned to.
     display_id: Option<u32>,
     /// The display's size in points.
@@ -456,10 +461,24 @@ impl Editor {
         }
     }
 
+    fn finish_close(&mut self) {
+        self.leaving = None;
+        self.give_back();
+        self.shot = None;
+        self.pending_shot = None;
+        self.clip = None;
+        #[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+        {
+            self.recording = None;
+        }
+        self.on = false;
+        self.finish_export();
+    }
+
     /// Whether an export, save panel, or dictation the window must not cut
     /// short is still running.
     fn busy_closing(&self) -> bool {
-        self.listen != Listen::Idle || self.saving.is_some() || self.exporting.is_some()
+        self.listen != Listen::Idle || self.export_busy()
     }
 
     fn keys(&self) {
@@ -697,7 +716,7 @@ impl Editor {
         self.finish_fields();
         self.send = None;
         tx.animated();
-        if !self.on || self.saving.is_some() || self.exporting.is_some() {
+        if !self.on || self.saving.is_some() || self.export_busy() {
             return;
         }
         if self.picture().is_none() {
@@ -807,6 +826,7 @@ impl Editor {
             self.note(tr_fill("Sending to {}…", &dest.name), tx);
         }
         let words = self.words.trim().to_owned();
+        let generation = self.generation;
         let app = self.app.clone();
         let cache = self.images.clone();
         let spawned = std::thread::Builder::new()
@@ -838,16 +858,16 @@ impl Editor {
                     Ok(()) => {
                         let note = match &out {
                             Out::Copy => tr("Copied").to_owned(),
-                            Out::Save(path) => return saved(&app, path, None, false),
+                            Out::Save(path) => return saved(&app, path, Some(generation), false),
                             Out::Send(dest) => tr_fill("Sent to {}", &dest.name),
                             Out::Preview => return,
                         };
-                        app.update(move |s, tx| s.note(note, tx));
+                        app.update(move |s, tx| s.note_if(generation, note, tx));
                     }
                     Err(error) => {
                         tracing::warn!(error = %format!("{error:#}"), "could not export the edited screenshot");
                         let note = export_failure(&error, &out);
-                        app.update(move |s, tx| s.failed(note, out, tx));
+                        app.update(move |s, tx| s.failed_if(generation, note, out, tx));
                     }
                 }
             });
@@ -866,7 +886,7 @@ impl Editor {
         let Some(clip) = &self.clip else {
             return;
         };
-        if self.exporting.is_some() {
+        if self.export_busy() {
             return;
         }
         let settings = crate::app_settings::screenshot_settings();
@@ -885,6 +905,9 @@ impl Editor {
         tx: &mut Tx,
         deliver: impl FnOnce(&Out, &mut dyn FnMut(f64)) -> anyhow::Result<()> + Send + 'static,
     ) {
+        if self.export_busy() {
+            return;
+        }
         let pressed = out.pressed();
         if progress {
             self.exporting = Some((pressed, 0.0));
@@ -892,11 +915,13 @@ impl Editor {
         } else if let Out::Send(dest) = &out {
             self.note(tr_fill("Sending to {}…", &dest.name), tx);
         }
+        self.export_in_flight = true;
         let app = self.app.clone();
         let generation = self.generation;
         let spawned = std::thread::Builder::new()
             .name("hex-recording-export".into())
             .spawn(move || {
+                let guard = ExportGuard::new(app.clone(), generation);
                 let mut shown = 0u8;
                 let mut progress = |share: f64| {
                     let percent = (share * 100.0).floor().clamp(0.0, 99.0) as u8;
@@ -917,6 +942,7 @@ impl Editor {
                     }
                 };
                 let result = deliver(&out, &mut progress);
+                guard.done();
                 let Some(app) = app else {
                     return;
                 };
@@ -951,7 +977,7 @@ impl Editor {
             });
         if let Err(error) = spawned {
             tracing::warn!(%error, "could not start a recording export");
-            self.exporting = None;
+            self.finish_export();
         }
     }
 
@@ -960,7 +986,7 @@ impl Editor {
     /// delivery has finished; Preview never closes, and legacy clips keep
     /// their notes and source-only save close rule.
     fn export_succeeded(&mut self, out: &Out, close_recording: bool, tx: &mut Tx) {
-        self.exporting = None;
+        self.finish_export();
         match out {
             Out::Save(path) => {
                 if close_recording || self.source() == Some(path.as_path()) {
@@ -978,7 +1004,7 @@ impl Editor {
     }
 
     fn export_failed(&mut self, note: String, out: Out, tx: &mut Tx) {
-        self.exporting = None;
+        self.finish_export();
         self.failed(note, out, tx);
     }
 
@@ -1115,15 +1141,7 @@ fn poll(s: &mut Editor, now: f64, tx: &mut Tx) -> bool {
     }
     if let Some(at) = s.leaving {
         if now - at >= LEAVE_S {
-            s.leaving = None;
-            s.give_back();
-            s.shot = None;
-            s.pending_shot = None;
-            s.clip = None;
-            #[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
-            {
-                s.recording = None;
-            }
+            s.finish_close();
             if let Some(window) = &s.window {
                 window.close();
             }
@@ -1258,8 +1276,7 @@ pub(crate) fn install<S: 'static>(app: &mut rune::App<S>) {
         .release_gpu_when_closed()
         .on_close_request(|s, tx| {
             if !s.on {
-                s.leaving = None;
-                s.give_back();
+                s.finish_close();
                 return CloseResponse::Close;
             }
             if !s.busy_closing() {
@@ -1267,7 +1284,7 @@ pub(crate) fn install<S: 'static>(app: &mut rune::App<S>) {
             }
             CloseResponse::Defer
         })
-        .on_open_failed(|s, _, _| s.give_back())
+        .on_open_failed(|s, _, _| s.finish_close())
         .on_window(|window| {
             #[cfg(target_os = "macos")]
             {
@@ -1327,26 +1344,29 @@ pub(crate) struct CardPreview {
 /// frames on its own.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(crate) fn open_recording(movie: PathBuf, words: Vec<clip::Word>) {
-    open_movie(movie, words, None);
+    open_movie(movie, words, None, clip::shared_presented(None));
 }
 
-/// Open a temporary recording. The decoder, panel and each pending export
-/// retain the file independently of the originating capture or card.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub(crate) fn open_recording_leased(
-    path: PathBuf,
+fn open_movie(
+    movie: PathBuf,
     words: Vec<clip::Word>,
-    guard: Arc<dyn Send + Sync>,
+    guard: Option<Arc<dyn Send + Sync>>,
+    presented: clip::Presented,
 ) {
-    open_movie(path, words, Some(guard));
-}
-
-fn open_movie(movie: PathBuf, words: Vec<clip::Word>, guard: Option<Arc<dyn Send + Sync>>) {
     let Some(editor) = EDITOR.get().cloned() else {
+        clip::finish_presented(
+            &presented,
+            Err("the screenshot editor is unavailable".into()),
+        );
         return;
     };
+    if editor.window.is_closed() {
+        clip::finish_presented(&presented, Err("the screenshot editor is closed".into()));
+        return;
+    }
     let app = editor.app;
     let images = editor.images;
+    let worker_presented = Arc::clone(&presented);
     let spawned = std::thread::Builder::new()
         .name("hex-recording-editor".into())
         .spawn(move || {
@@ -1354,21 +1374,31 @@ fn open_movie(movie: PathBuf, words: Vec<clip::Word>, guard: Option<Arc<dyn Send
                 clip::load_with_cache(movie, words, Some(images.as_ref()))
             }) else {
                 tracing::warn!("could not open the recording");
+                clip::finish_presented(
+                    &worker_presented,
+                    Err("could not open the recording".into()),
+                );
                 return;
             };
             let screen = export::screen_under_pointer();
+            let ui_presented = Arc::clone(&worker_presented);
             app.update(move |s, tx| {
                 // Dictation stays dictation: nothing talks over a recording.
                 *OPEN.lock().unwrap_or_else(|e| e.into_inner()) = None;
                 s.load_clip(clip, screen);
                 s.attach_player();
                 s.show_window();
+                clip::finish_presented(&ui_presented, Ok(()));
                 tx.animated();
                 tx.wake_after(Duration::ZERO);
             });
         });
     if let Err(error) = spawned {
         tracing::warn!(%error, "could not open the recording editor");
+        clip::finish_presented(
+            &presented,
+            Err("could not start the recording editor".into()),
+        );
     }
 }
 

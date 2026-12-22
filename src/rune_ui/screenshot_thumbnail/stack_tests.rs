@@ -2,6 +2,17 @@ use super::tests::shot;
 use super::*;
 use crate::app_settings::ScreenshotCorner::{self, *};
 
+fn a11y_node<'a>(node: &'a serde_json::Value, key: &str) -> Option<&'a serde_json::Value> {
+    if node["key"].as_str() == Some(key) {
+        return Some(node);
+    }
+    node["children"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find_map(|child| a11y_node(child, key))
+}
+
 fn stack(corner: ScreenshotCorner) -> Cards {
     let mut s = Cards::still(vec![shot([80, 50]), shot([60, 40])], (960., 720.), None);
     s.layout.corner = corner;
@@ -457,15 +468,47 @@ fn focus_menu_and_drag_each_pause_auto_close() {
             _ => s.drag_began(id, &mut tx),
         }
         step(&mut s, 0., &mut tx, true);
-        step(&mut s, 6., &mut tx, true);
+        let held = AUTO_CLOSE_S + 1.;
+        step(&mut s, held, &mut tx, true);
         assert!(s.get(id).is_some());
         s.focus_card(id, false, &mut tx);
         s.menu = None;
         s.drag_ended(id, &mut tx);
-        step(&mut s, 7., &mut tx, true);
-        step(&mut s, 7. + AUTO_CLOSE_S, &mut tx, true);
+        step(&mut s, held + 1., &mut tx, true);
+        step(&mut s, held + 1. + AUTO_CLOSE_S, &mut tx, true);
         assert!(s.get(id).is_none());
     }
+}
+
+#[test]
+fn auto_close_keeps_unsaved_temporary_lease_cards_until_dismissed() {
+    let mut s = Cards::still(Vec::new(), (800., 600.), None);
+    let temporary_lease: Lease = std::sync::Arc::new(());
+    let temporary = s.insert(shot([80, 50]), None, None, None, Some(temporary_lease));
+    let restorable_lease: Lease = std::sync::Arc::new(());
+    let durable = s.insert_with(
+        shot([60, 40]),
+        None,
+        None,
+        None,
+        Some(restorable_lease),
+        true,
+    );
+    let plain = s.push(shot([32, 24]), None, None);
+    s.land();
+    let mut tx = Tx::default();
+    step(&mut s, 0., &mut tx, true);
+    step(&mut s, AUTO_CLOSE_S, &mut tx, true);
+    assert!(s.get(temporary).is_some(), "unsaved temporary card stays");
+    assert!(s.get(durable).is_none(), "durable lease card auto-closes");
+    assert!(s.get(plain).is_none(), "durable card auto-closes");
+    assert!(s.closed.iter().all(|card| card.id != temporary));
+
+    // Manual dismiss still closes a temporary card without keeping it for
+    // Restore.
+    s.retire(temporary);
+    assert!(s.get(temporary).is_none());
+    assert!(s.closed.iter().all(|card| card.id != temporary));
 }
 
 #[test]
@@ -514,20 +557,252 @@ fn keyboard_focus_exposes_the_correct_actions_without_hover() {
         for key in ["copy", "delete", "dismiss", "edit"] {
             assert!(rt.presented(&format!("card-1-{key}")).is_some(), "{key}");
         }
-        assert_eq!(rt.presented("card-1-pin").is_none(), movie);
+        assert_eq!(rt.presented("card-1-pin").is_some(), !movie);
+        assert_eq!(rt.presented("card-1-play").is_some(), movie);
         let (bar, _) = rt.presented("actions-1").unwrap();
         let (card, _) = rt.presented("card-1").unwrap();
         assert!(bar[0] >= card[0] && bar[0] + bar[2] <= card[0] + card[2]);
+        let corner_slot = [card[0] + card[2] - 46.0, card[1] + 2.0, 44.0, 44.0];
+        if movie {
+            let (play, _) = rt.presented("card-1-play").unwrap();
+            assert_eq!(play, corner_slot, "Play takes the screenshot Pin slot");
+            let tree = rt.accessibility_json();
+            let node = a11y_node(&tree, "card-1-play")
+                .unwrap_or_else(|| panic!("missing Play button in a11y tree: {tree}"));
+            assert_eq!(node["role"].as_str(), Some("button"));
+            assert_eq!(node["name"].as_str(), Some("Play"));
+        } else {
+            let (pin, _) = rt.presented("card-1-pin").unwrap();
+            assert_eq!(pin, corner_slot);
+        }
 
-        // Center the pair as a group, for both the pencil and the scissors.
+        // Copy and Edit share one horizontal row, centered on the card.
         let (copy, _) = rt.presented("card-1-copy").unwrap();
         let (edit, _) = rt.presented("card-1-edit").unwrap();
+        assert_eq!((copy[2], copy[3]), (92.0, 44.0), "movie={movie}");
+        assert_eq!((edit[2], edit[3]), (44.0, 44.0), "movie={movie}");
         for target in [copy, edit] {
-            assert_eq!(target[0] + target[2] / 2., card[0] + card[2] / 2.);
+            assert_eq!(
+                target[1] + target[3] * 0.5,
+                card[1] + card[3] * 0.5,
+                "movie={movie}"
+            );
         }
-        assert!(copy[1] + copy[3] <= edit[1]);
-        let top = copy[1] - card[1];
-        let bottom = card[1] + card[3] - (edit[1] + edit[3]);
-        assert_eq!(top, bottom, "movie={movie}");
+        assert!(copy[0] + copy[2] <= edit[0], "movie={movie}");
+        assert_eq!((edit[0] + 6.0) - (copy[0] + copy[2]), 8.0, "movie={movie}");
+        let left = copy[0] - card[0];
+        let right = card[0] + card[2] - (edit[0] + 38.0);
+        assert_eq!(left, right, "movie={movie}");
     }
+}
+
+#[test]
+fn play_action_is_ignored_for_screenshots() {
+    let mut s = Cards::one(shot([80, 50]), false);
+    let id = s.cards[0].id;
+    let mut tx = Tx::default();
+    s.act(id, CardKey::Play, &mut tx);
+    assert_eq!(s.cards.len(), 1);
+    assert_eq!(s.cards[0].id, id);
+    assert_eq!(s.get(id).unwrap().lent, Lent::No);
+    assert!(s.closed.is_empty(), "Play must not close a screenshot");
+    assert!(s.file_drag.is_none());
+    assert!(s.deletion.is_none());
+}
+
+/// Card 1 with its buttons showing. Its file doesn't exist, so Copy leaves
+/// the clipboard alone.
+fn hovered_card(movie: bool) -> rune::Runtime<Cards> {
+    let mut capture = shot([80, 50]);
+    capture.path = PathBuf::from("/nonexistent/hex-drag-test.png");
+    capture.recording = movie.then(|| Recording {
+        duration_ms: 1200,
+        bytes: None,
+        has_audio: false,
+        words: vec![],
+    });
+    let mut cards = Cards::still(vec![capture], (420., 504.), Some(0));
+    cards.confirm_delete = true;
+    let mut rt = crate::rune_ui::offscreen::runtime(
+        cards,
+        card::view,
+        (420., 504.),
+        rune::Env {
+            system_dark: true,
+            scale: 2.,
+        },
+        rune::text::TextSystem::new(rune_theme_opencode::FONTS, rune_theme_opencode::FAMILIES),
+    );
+    rt.settle_all();
+    rt.frame(0.);
+    rt
+}
+
+/// Presses the middle of `key`, moves `dx` and lets go.
+fn press_and_move(rt: &mut rune::Runtime<Cards>, key: &str, dx: f32) {
+    let ([x, y, w, h], _) = rt.presented(key).unwrap_or_else(|| panic!("no {key}"));
+    let (x, y) = (x + w * 0.5, y + h * 0.5);
+    rt.pointer_move(x, y);
+    rt.frame(0.);
+    assert_eq!(rt.state.hovered, Some(1), "{key}");
+    rt.events.clear();
+    rt.pointer_down(x, y);
+    rt.pointer_move(x + dx, y);
+    rt.pointer_up(x + dx, y);
+    rt.frame(0.);
+}
+
+fn event_path(rt: &rune::Runtime<Cards>, event: &str) -> Option<String> {
+    rt.events
+        .iter()
+        .find_map(|e| e.strip_prefix(event).map(str::to_owned))
+}
+
+#[test]
+fn dragging_from_any_button_drags_the_file_without_pressing_it() {
+    for (movie, keys) in [
+        (
+            false,
+            [
+                "card-1-copy",
+                "card-1-edit",
+                "card-1-dismiss",
+                "card-1-delete",
+                "card-1-pin",
+                "card-more-1",
+            ],
+        ),
+        (
+            true,
+            [
+                "card-1-copy",
+                "card-1-edit",
+                "card-1-dismiss",
+                "card-1-delete",
+                "card-1-play",
+                "card-1-reveal",
+            ],
+        ),
+    ] {
+        for key in keys {
+            let mut rt = hovered_card(movie);
+            press_and_move(&mut rt, key, 12.);
+            let dragged = event_path(&rt, "drag-out ").unwrap_or_else(|| panic!("no drag: {key}"));
+            assert!(dragged.ends_with(key), "{dragged}");
+            assert!(rt.state.action_drag, "{key}");
+            assert_eq!(event_path(&rt, "press "), None, "{key}");
+            let s = &rt.state;
+            assert_eq!(s.get(1).map(|card| card.lent), Some(Lent::No), "{key}");
+            assert!(s.menu.is_none() && s.deletion.is_none(), "{key}");
+            // No host took the drag, so Rune ended it.
+            assert_eq!(event_path(&rt, "drag-end Cancelled "), Some(dragged));
+            assert_eq!(s.file_drag, None, "{key}");
+        }
+    }
+}
+
+#[test]
+fn a_press_within_the_drag_threshold_still_runs_the_button() {
+    for key in ["card-1-copy", "card-1-edit", "card-1-dismiss"] {
+        let mut rt = hovered_card(false);
+        press_and_move(&mut rt, key, 2.);
+        assert_eq!(event_path(&rt, "drag-out "), None, "{key}");
+        let pressed = event_path(&rt, "press ").unwrap_or_else(|| panic!("no press: {key}"));
+        assert!(pressed.ends_with(key), "{pressed}");
+        let lent = rt.state.get(1).map(|card| card.lent);
+        match key {
+            "card-1-edit" => assert_eq!(lent, Some(Lent::Lending)),
+            "card-1-dismiss" => assert_eq!(lent, None),
+            _ => assert_eq!(lent, Some(Lent::No)),
+        }
+    }
+}
+
+/// Rune gives a drag's end to the element at the path it began on, and to
+/// nothing once that's gone, which would leave the card stuck in its drag.
+#[test]
+fn a_dragged_button_stays_mounted_unseen_until_its_drag_ends() {
+    let mut rt = hovered_card(false);
+    press_and_move(&mut rt, "card-1-copy", 12.);
+    let path = event_path(&rt, "drag-out ").expect("a drag");
+    let source = |rt: &rune::Runtime<Cards>| {
+        rt.elements()
+            .into_iter()
+            .find(|e| e.path == path && !e.exiting)
+    };
+
+    // The drag as it stands while a host runs it, the pointer gone.
+    rt.update(|s, tx| {
+        s.hover(None);
+        s.drag_began(1, tx);
+    });
+    rt.settle_all();
+    rt.frame(0.);
+    let held = source(&rt).expect("the button outlives the hover");
+    assert!(held.drag_out && held.inert);
+    assert_eq!(rt.presented("card-1-copy").unwrap().1, 0.);
+    let tree = rt.accessibility_json();
+    assert!(a11y_node(&tree, "card-1-copy").is_none(), "{tree}");
+
+    // A new capture sends the card flying to another slot.
+    rt.update(|s, tx| {
+        s.push(shot([60, 40]), None, None);
+        let card = &mut s.cards[0];
+        card.flight.step(card.flight.target(), 1., 0.);
+        let [x, y, w, h] = card.flight.rect();
+        card.flight = flight::Flight::from_to([x, y, w, h], 1., [x, y - 156., w, h], 1.);
+        assert!(!card.flight.resting());
+        tx.wake_after(Duration::ZERO);
+    });
+    rt.frame(0.);
+    assert!(source(&rt).is_some(), "the button outlives the move");
+
+    rt.update(|s, tx| s.drag_ended(1, tx));
+    rt.frame(0.);
+    assert_eq!(rt.state.file_drag, None);
+    assert!(source(&rt).is_none());
+}
+
+#[test]
+fn the_drag_carries_the_file_and_the_clean_capture_over_the_card() {
+    let mut s = Cards::one(shot([80, 50]), true);
+    let id = s.cards[0].id;
+    let paint = crate::rune_ui::controls::Paint::new(true, 2.0);
+    let item = card::drag::item(&s, paint, id, false).unwrap();
+    assert_eq!(item.paths(), [PathBuf::from("/tmp/Hex Screenshot.png")]);
+    assert!(item.drops_within_app());
+
+    // Over the card, whichever button's bounds the drag began in.
+    let image = item.drag_image().unwrap();
+    let rect @ [x, y, w, h] = s.cards[0].flight.rect();
+    let button = [x + 50., y + 50., 92., 44.];
+    assert_eq!(image.frame(button, (x + 60., y + 60.), (1., 1.)), rect);
+
+    let mut reader = png::Decoder::new(std::io::Cursor::new(image.png_data()))
+        .read_info()
+        .unwrap();
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut pixels).unwrap();
+    assert_eq!(
+        (info.width, info.height),
+        ((w * 2.) as u32, (h * 2.) as u32)
+    );
+    let at = |x: u32, y: u32| {
+        let at = ((y * info.width + x) * 4) as usize;
+        [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]]
+    };
+    assert_eq!(at(0, 0)[3], 0, "rounded corners");
+    // The half-clear grey over its own dimmed cover, alike all across: no
+    // buttons, veil or blur.
+    let row = info.height / 2;
+    let middle = at(info.width / 2, row);
+    assert_eq!(middle[3], 255);
+    assert!((0..info.width).all(|x| at(x, row) == middle));
+
+    s.cards[0].lent = Lent::Lending;
+    assert!(card::drag::item(&s, paint, id, false).is_none());
+    s.cards[0].lent = Lent::No;
+    s.confirm_delete = true;
+    s.ask_delete(id, &mut Tx::default());
+    assert!(card::drag::item(&s, paint, id, false).is_none());
 }

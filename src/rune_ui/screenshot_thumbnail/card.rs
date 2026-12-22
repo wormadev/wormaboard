@@ -3,6 +3,8 @@
 //! so the layout's own springs stay out of the way.
 
 mod actions;
+pub(super) mod drag;
+mod glyphs;
 mod menu;
 mod metadata;
 mod picture;
@@ -103,18 +105,39 @@ fn entry(p: Paint, card: &Entry, s: &Cards, reduced: bool, reduced_transparency:
     let shell = if let Some(recording) = &card.shot.recording {
         let tw = card.flight.target()[2].max(1.0);
         let arrived = (2.0 - w / tw).clamp(0.0, 1.0);
+        let opacity = if active { 0.0 } else { arrived };
+        let motion = if reduced || !settled {
+            Anim::INSTANT
+        } else {
+            Anim::from(FADE)
+        };
         shell.child(
-            metadata::badge(p, recording, w)
-                .opacity(arrived)
+            metadata::badge(p, recording, w, h, id)
+                .opacity(opacity)
+                .opacity_motion(motion)
                 .a11y_hidden(),
         )
     } else {
         shell
     };
-    // A new capture can move the source card while its OS drag is live.
-    let shell = shell.on_drag_end(move |s: &mut Cards, _, tx| s.drag_ended(id, tx));
+    // Rune tells only the element a drag began on that it ended, so a
+    // button's drag keeps the buttons mounted, unseen, until then.
+    let dragged = s.file_drag == Some(id) && s.action_drag;
+    let shell = if active || dragged {
+        let actions = actions::view(p, card, w, h, s.confirm_delete, reduced_transparency)
+            .opacity(if dragged { 0.0 } else { 1.0 })
+            .opacity_motion(Anim::INSTANT);
+        shell.child(if dragged {
+            actions.inert().a11y_hidden()
+        } else {
+            actions
+        })
+    } else {
+        shell
+    };
     if !settled {
-        return shell.a11y_hidden();
+        // A new capture can move the source card while its OS drag is live.
+        return drag::ended(shell, id).a11y_hidden();
     }
     let a11y_name = match &card.shot.recording {
         Some(recording) => metadata::label(recording),
@@ -155,17 +178,6 @@ fn entry(p: Paint, card: &Entry, s: &Cards, reduced: bool, reduced_transparency:
             s.menu = Some(id);
             menu::full(id, recording, s.confirm_delete, press, tx)
         })
-        .drag_out(move |s: &Cards| {
-            if s.deletion.is_some() {
-                return None;
-            }
-            s.get(id).filter(|card| card.lent == Lent::No).map(|card| {
-                rune::DragItem::new()
-                    .file(card.shot.path.clone())
-                    .within_app()
-            })
-        })
-        .on_drag_start(move |s: &mut Cards, tx| s.drag_began(id, tx))
         .hit()
         .on_hover_change(move |s: &mut Cards, on, tx| {
             if on {
@@ -176,15 +188,11 @@ fn entry(p: Paint, card: &Entry, s: &Cards, reduced: bool, reduced_transparency:
             tx.animated();
             tx.wake_after(std::time::Duration::ZERO);
         });
-    let shell = if active {
-        shell.child(actions::view(p, card, w, h, s.confirm_delete))
-    } else {
-        shell
-    };
+    let shell = drag::source(shell, p, id, false, reduced_transparency);
     if let Some((text, _)) = &card.note
         && (!active || text != super::files::copied_note(recording))
     {
-        return shell.child(note(p, text, w, h, active));
+        return shell.child(note(p, text, w, h, active, recording));
     }
     shell
 }
@@ -219,13 +227,16 @@ fn delete_label(confirm_delete: bool) -> &'static str {
     }
 }
 
-/// Leave the upper-right badge in place. With actions visible, feedback
-/// fits below the badge and above Copy; otherwise it sits at the bottom.
-fn note(p: Paint, text: &str, w: f32, h: f32, active: bool) -> El {
+/// Short status feedback pill. While actions are visible it sits in the
+/// upper band; at rest it sits at the bottom on screenshots, or at the top
+/// on recordings so it clears the bottom-center facts badge.
+fn note(p: Paint, text: &str, w: f32, h: f32, active: bool, recording: bool) -> El {
     let k = p.k;
     let height = CAPSULE.row_h - 2. * CAPSULE.chip_inset;
     let y = if active {
         CAPSULE.header_h
+    } else if recording {
+        CAPSULE.icon_gap
     } else {
         h - height - CAPSULE.icon_gap
     };

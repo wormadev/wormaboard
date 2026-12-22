@@ -222,6 +222,136 @@ fn a_recording_opens_on_its_poster_and_keeps_its_size_once_its_frames_are_read()
 }
 
 #[test]
+fn upgrading_a_recording_keeps_live_words_that_arrived_first() {
+    let mut recording = Clip::new(
+        "/tmp/recording.mp4".into(),
+        12_000,
+        vec![(0, shot([800, 600], 2.0))],
+        Vec::new(),
+    );
+    let arrived = vec![clip::Word {
+        t0: 100,
+        t1: 400,
+        text: "Arrived".into(),
+    }];
+    recording.set_words(arrived.clone());
+    let loaded = Clip::new(
+        "/tmp/recording.mp4".into(),
+        12_000,
+        vec![(0, shot([800, 600], 1.0))],
+        Vec::new(),
+    );
+    recording.upgrade(loaded);
+    assert_eq!(recording.words, arrived);
+    assert_eq!(recording.words_in_trim(), "Arrived");
+
+    // A loaded clip with its own words still replaces an empty snapshot.
+    let mut empty = Clip::new(
+        "/tmp/recording.mp4".into(),
+        12_000,
+        vec![(0, shot([800, 600], 2.0))],
+        Vec::new(),
+    );
+    let loaded_words = vec![clip::Word {
+        t0: 0,
+        t1: 100,
+        text: "Final".into(),
+    }];
+    empty.upgrade(Clip::new(
+        "/tmp/recording.mp4".into(),
+        12_000,
+        vec![(0, shot([800, 600], 1.0))],
+        loaded_words.clone(),
+    ));
+    assert_eq!(empty.words, loaded_words);
+}
+
+#[test]
+fn presented_callback_receives_the_open_result_once() {
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = Arc::clone(&seen);
+    let presented = clip::shared_presented(Some(Box::new(move |result| {
+        sink.lock().unwrap().push(result);
+    })));
+    clip::finish_presented(
+        &presented,
+        Err("the screenshot editor is unavailable".into()),
+    );
+    clip::finish_presented(&presented, Ok(()));
+    assert_eq!(
+        seen.lock().unwrap().as_slice(),
+        [Err("the screenshot editor is unavailable".into())]
+    );
+}
+
+#[test]
+fn late_words_reach_only_the_matching_open_recording() {
+    let mut editor = Editor {
+        clip: Some(clip()),
+        screen: [960.0, 640.0],
+        on: true,
+        ..Editor::default()
+    };
+    let arrived = vec![clip::Word {
+        t0: 200,
+        t1: 900,
+        text: "Late".into(),
+    }];
+    assert!(
+        !editor.set_recording_words(std::path::Path::new("/tmp/other.mp4"), arrived.clone()),
+        "another movie is left alone"
+    );
+    assert!(
+        editor
+            .clip
+            .as_ref()
+            .unwrap()
+            .words_in_trim()
+            .contains("picker")
+    );
+    assert!(
+        editor.set_recording_words(std::path::Path::new("/tmp/recording.mp4"), arrived.clone())
+    );
+    assert_eq!(editor.clip.as_ref().unwrap().words_in_trim(), "Late");
+}
+
+#[test]
+fn recording_cards_take_late_words_only_for_their_movie() {
+    let movie = std::path::PathBuf::from("/tmp/card-recording.mp4");
+    let image = rune::ImageCache::new(Arc::new(|| {})).rgba(1, 1, vec![255; 4]);
+    let shot = crate::rune_ui::screenshot_thumbnail::Shot {
+        path: movie.clone(),
+        image,
+        size: [1, 1],
+        full_size: Some([1, 1]),
+        scale: 1.0,
+        recording: Some(crate::rune_ui::screenshot_thumbnail::Recording {
+            duration_ms: 4_000,
+            bytes: None,
+            has_audio: true,
+            words: Vec::new(),
+        }),
+    };
+    let mut cards = crate::rune_ui::screenshot_thumbnail::Cards::one(shot, false);
+    let arrived = vec![clip::Word {
+        t0: 100,
+        t1: 400,
+        text: "arrived".into(),
+    }];
+    assert!(!cards.update_recording_words(std::path::Path::new("/tmp/other.mp4"), arrived.clone()));
+    assert!(
+        cards
+            .cards
+            .first()
+            .and_then(|card| card.shot.recording.as_ref())
+            .is_some_and(|recording| recording.words.is_empty())
+    );
+    assert!(cards.update_recording_words(&movie, arrived.clone()));
+    let card = cards.cards.first().unwrap();
+    assert_eq!(card.shot.recording.as_ref().unwrap().words, arrived);
+}
+
+#[test]
 fn a_recording_sends_a_sheet_of_the_frames_it_keeps() {
     let mut recording = clip();
     recording.drag(clip::Handle::End, 3_000);
@@ -404,6 +534,94 @@ fn stills_and_legacy_clips_keep_their_export_close_and_note_semantics() {
     assert!(legacy.on);
     legacy.export_succeeded(&Out::Save("/tmp/recording.mp4".into()), false, &mut tx);
     assert!(!legacy.on);
+}
+
+#[test]
+fn finishing_a_close_during_the_leave_fade_releases_open_media() {
+    let guard = Arc::new(());
+    let weak = Arc::downgrade(&guard);
+    let mut recording = clip();
+    recording.guard = Some(guard);
+    let mut editor = Editor::default();
+    editor.load_clip(recording, [960.0, 640.0]);
+    let mut tx = Tx::default();
+    editor.close(&mut tx);
+    assert!(editor.leaving.is_some() && editor.clip.is_some() && !editor.on);
+    editor.finish_close();
+    assert!(editor.leaving.is_none());
+    assert!(editor.clip.is_none());
+    assert!(weak.upgrade().is_none(), "the recording lease is released");
+
+    let mut still = Editor::still(shot([64, 48], 2.0), [960.0, 640.0]);
+    still.pending_shot = Some(shot([64, 48], 2.0));
+    still.export_in_flight = true;
+    still.finish_close();
+    assert!(still.shot.is_none() && still.pending_shot.is_none());
+    assert!(!still.on && !still.export_in_flight);
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    {
+        let mut recording = v15_editor();
+        recording.close(&mut tx);
+        assert!(recording.recording.is_some());
+        recording.finish_close();
+        assert!(recording.recording.is_none() && recording.clip.is_none());
+    }
+}
+
+#[test]
+fn stale_still_export_completions_are_ignored_after_the_open_shot_changes() {
+    let mut editor = Editor::still(shot([64, 48], 2.0), [960.0, 640.0]);
+    editor.generation = 2;
+    let mut tx = Tx::default();
+    editor.note_if(1, "Copied".into(), &mut tx);
+    editor.failed_if(1, "Couldn't copy".into(), Out::Copy, &mut tx);
+    assert!(
+        editor.note.is_none() && editor.failed.is_none(),
+        "a stale shot A completion never lands on shot B"
+    );
+    editor.note_if(2, "Copied".into(), &mut tx);
+    assert_eq!(
+        editor.note.as_ref().map(|(note, _)| note.as_str()),
+        Some("Copied")
+    );
+    editor.failed_if(2, "Couldn't copy".into(), Out::Copy, &mut tx);
+    assert!(matches!(editor.failed, Some(Out::Copy)));
+}
+
+#[test]
+fn legacy_clip_export_at_original_size_blocks_overlapping_exports() {
+    let mut editor = Editor {
+        clip: Some(clip()),
+        export_size: crate::app_settings::ExportSize::Original,
+        screen: [960.0, 640.0],
+        on: true,
+        ..Editor::default()
+    };
+    let mut tx = Tx::default();
+    editor.export_in_flight = true;
+    editor.deliver(Out::Send(send_target()), &mut tx);
+    assert!(editor.note.is_none(), "the overlapping export never starts");
+    assert!(editor.export_in_flight && editor.busy_closing());
+    editor.export_succeeded(&Out::Copy, false, &mut tx);
+    assert!(!editor.export_in_flight && editor.exporting.is_none());
+}
+
+#[test]
+fn tiny_shots_keep_their_handle_clearance_from_collapsing_crop() {
+    let mut editor = Editor::still(shot([60, 30], 2.0), [960.0, 640.0]);
+    editor.pick(Tool::Crop);
+    let layout = editor.layout();
+    assert!(layout.crop_pad > 0.0);
+    assert!(layout.image[2] >= 30.0, "width kept: {:?}", layout.image);
+    assert!(layout.image[3] >= 15.0, "height kept: {:?}", layout.image);
+    let mut rt = runtime(editor, [960.0, 640.0]);
+    rt.frame(0.0);
+    let panel = element_rect(&rt, "panel").expect("panel");
+    let overlay = element_rect(&rt, "crop-overlay").expect("crop overlay");
+    assert!(overlay[1] >= panel[1] + PAD + TOOLS_H + GAP - 0.5);
+    assert!(overlay[1] + overlay[3] <= panel[1] + panel[3] + 0.5);
+    assert!(overlay[0] >= panel[0] - 0.5 && overlay[0] + overlay[2] <= panel[0] + panel[2] + 0.5);
 }
 
 #[test]
