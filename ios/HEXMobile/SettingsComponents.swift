@@ -509,6 +509,8 @@ enum SettingsSnapshotFixture {
         if scene.contains("-rules") { seedAutocorrectRules() }
         keyboard.commaPeriodKeys = on
         keyboard.noCommaKey = on
+        keyboard.liveWords = on
+        keyboard.barTools = on
         keyboard.holdSpaceDictates = on
         keyboard.quickAccents = on
         keyboard.periodPunctuation = on

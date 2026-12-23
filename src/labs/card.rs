@@ -108,6 +108,7 @@ impl Feature {
             Self::MiddleMouseDictation => "Middle mouse dictation",
             Self::ScreenshotAutoClose => "Auto-close screenshot cards",
             Self::ScreenshotCopyCloses => "Close editor after copy",
+            Self::RecordingShiftInk => "Draw with Shift alone",
             Self::HideMeetingMenuBarTimer => "Hide meeting timer in menu bar",
             Self::DictationMenu => "Dictate from menu bar",
             Self::LiquidGlassHud => "Liquid Glass HUD",
@@ -201,7 +202,7 @@ impl Feature {
                 "Remove filler words such as um and uh from dictations, without an AI model"
             }
             Self::TechWords => {
-                "Write common tech terms the standard way in English dictations: spoken letters such as a p i become API, and github becomes GitHub"
+                "Write common tech terms the standard way in English, French, and Italian dictations: spoken letters such as a p i become API, and github becomes GitHub"
             }
             Self::ItalianCleanup => {
                 "Remove ehm, uhm, and mmm from Italian dictations and fix slips like perchè and pò, without an AI model"
@@ -448,6 +449,9 @@ impl Feature {
             }
             Self::ScreenshotCopyCloses => {
                 "Copying an edited screenshot closes the editor and dismisses its card in the corner"
+            }
+            Self::RecordingShiftInk => {
+                "While recording the screen, hold Shift and move the pointer to draw quick ink, without clicking"
             }
             Self::HideMeetingMenuBarTimer => {
                 "Show only Hex's recording icon in the menu bar while a meeting records, without the elapsed time beside it"
