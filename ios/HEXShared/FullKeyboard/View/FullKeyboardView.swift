@@ -51,6 +51,15 @@ final class FullKeyboardView: UIView {
     private var styleMenu: HexStyleMenuView?
     /// Settings › Labs › New dictation key (`FullKeyboardView+WormaDictation`).
     var wormaTray: WormaDictationTrayView?
+    /// The tool in the bar the menu opened from; nil from the Hex key.
+    private var styleMenuTool: StripTool?
+    /// What the bar's Undo can take back, and whether it is doing so (`FullKeyboardView+Tools`).
+    var undoStack = KeyboardUndoStack()
+    var takingBack = false
+    /// A copy waits to be pasted: the tools' dot.
+    var hasUnpastedCopy = false
+    /// The copy last shown in Clipboard history, which the dot doesn't point at again.
+    var seenCopy: Int?
     private(set) var palette = FullKeyboardPalette(isDark: false)
     private var didApplyPalette = false
     private var subscriptions: Set<AnyCancellable> = []
@@ -315,6 +324,8 @@ final class FullKeyboardView: UIView {
                 return
             }
             self.hideUndo()
+            self.noteEditForUndo()
+            if !self.takingBack { self.closeTools() }
             self.vocabularyOffer = nil
             self.hideFullAccessHint()
             self.hideAllowPasteHint()
@@ -371,6 +382,7 @@ final class FullKeyboardView: UIView {
             syncWormaDictationKey()
             syncCommaPeriodKeys()
             syncNoCommaKey()
+            syncBarTools()
             refreshEmojiKey()
             refreshLanguageSignals()
             syncLanguage()
@@ -647,9 +659,12 @@ final class FullKeyboardView: UIView {
             closeWormaTray(animated: false)
             engine.configureForField()
             refreshEmojiKey()
+            startUndo()
+            closeTools()
         } else {
             engine.textDidChange()
         }
+        noteHostTextForUndo()
         // Moved somewhere it can't take the dictation back from: no button that does nothing.
         if let undo = lastDictation, undoPlan(undo) == nil {
             hideUndo()
@@ -665,6 +680,8 @@ final class FullKeyboardView: UIView {
         closeEmojiPanel()
         closeClipboardHistory()
         closeClipboardPanel()
+        startUndo()
+        closeTools(animated: false)
         refreshLanguageSignals()
         syncSettings()
         engine.journal?.refreshNow()
@@ -689,6 +706,8 @@ final class FullKeyboardView: UIView {
     func keyboardDidAppear() {
         stripView.appearing = false
         syncClipboardHistory()
+        noteFreshCopy()
+        refreshTools()
         reassertInputModeLanguage()
     }
 
@@ -709,6 +728,7 @@ final class FullKeyboardView: UIView {
         closeClipboardPanel()
         clipboardReader.stopObserving()
         dismissStyleMenu()
+        undoStack = KeyboardUndoStack()
         plane.cancelAllTouches()
         endCalloutLinger()
         if !showsRecording, let panel = recordingPanel {
@@ -745,6 +765,7 @@ final class FullKeyboardView: UIView {
     func didInsertDictation(_ text: String, before: String = "", after: String = "") {
         engine.commitHangulComposition()
         lastDictation = DictationUndo(text: text, before: before, after: after)
+        noteInsertForUndo(text, after: before)
         engine.clearPendingSelectionDictation()
         refreshStrip()
         undoHideWork?.cancel()
@@ -835,7 +856,7 @@ final class FullKeyboardView: UIView {
         }
         if let menu = styleMenu, let hex = layout.key(.hex) {
             menu.frame = bounds
-            menu.anchor = hex.frame
+            menu.anchor = styleMenuTool.flatMap(toolFrame) ?? hex.frame
         }
         livePreview.layout()
         plane.setNeedsDisplay()
@@ -1009,6 +1030,7 @@ final class FullKeyboardView: UIView {
             showsClipboardHistory: showsClipboardHistoryInStrip,
             rightToLeft: engine.language == .arabic
         )
+        refreshTools()
     }
 
     private struct StripEmojiCacheKey: Equatable {
@@ -1322,7 +1344,7 @@ final class FullKeyboardView: UIView {
         }
     }
 
-    private func showStyleMenu() {
+    func showStyleMenu(under tool: StripTool? = nil, scope: HexStyleMenuView.Scope = .all) {
         guard styleMenu == nil, !showsRecording else { return }
         if allowsHaptics() {
             haptics.impactOccurred()
@@ -1330,6 +1352,8 @@ final class FullKeyboardView: UIView {
         }
         plane.cancelAllTouches()
         let menu = HexStyleMenuView()
+        styleMenuTool = tool
+        menu.scope = scope
         menu.palette = palette
         menu.style = model.style
         applyLanguages(to: menu)
@@ -1362,7 +1386,7 @@ final class FullKeyboardView: UIView {
         menu.onStyle = { [weak self] style in
             self?.typingLog?.ui("style", [
                 TypingLogField("style", .string(style.rawValue)),
-                TypingLogField("from", .string("hex_menu")),
+                TypingLogField("from", .string(tool == nil ? "hex_menu" : "tools")),
             ])
             self?.model.onStyleSelected?(style)
             self?.dismissStyleMenu()
@@ -1378,6 +1402,10 @@ final class FullKeyboardView: UIView {
         styleMenu?.removeFromSuperview()
         styleMenu = nil
         closeWormaTray()
+        guard styleMenuTool != nil else { return }
+        styleMenuTool = nil
+        stripView.tools?.litTool = nil
+        closeTools()
     }
 
     /// Fixtures: open the menu without a long press, optionally on another page.
@@ -1409,7 +1437,9 @@ final class FullKeyboardView: UIView {
         return undo.plan(before: before, after: after, selected: selected)
     }
 
-    private func undoDictation() {
+    var hasDictationToUndo: Bool { lastDictation.flatMap(undoPlan) != nil }
+
+    func undoDictation() {
         engine.commitHangulComposition()
         guard let undo = lastDictation else { return }
         let text = undo.text

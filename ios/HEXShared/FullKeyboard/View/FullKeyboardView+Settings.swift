@@ -151,6 +151,8 @@ extension FullKeyboardView {
             syncSmartContext(kbSettings)
             // Settings › Experiments › Typing configs: the App Group's active config, with Full Access only.
             engine.typingConfig = TypingConfigActive.current(fullAccess: hostController?.hasFullAccess == true)
+            // VoiceOver reads each letter back as it goes in; a word that rewrites itself would garble it.
+            engine.setLiveWords(kbSettings.liveWords && !UIAccessibility.isVoiceOverRunning)
             engine.korean.isEnabled = kbSettings.koreanKeyboard
             engine.showsKeyPopups = kbSettings.keyPopups
             engine.swipesSpaceToSwitchLanguage = kbSettings.languageSwipe
@@ -197,6 +199,7 @@ extension FullKeyboardView {
             syncCommaPeriodKeys()
             syncNoCommaKey()
             syncRowOneNumbers()
+            syncBarTools()
             refreshEmojiKey()
             let wantsAutocorrect = kbSettings.autocorrect
             if engine.autocorrect.isEnabled != wantsAutocorrect {

@@ -56,7 +56,7 @@ impl Feature {
                 "Remove filler words such as um and uh from dictations, without an AI model"
             }
             Self::TechWords => {
-                "Write common tech terms the standard way in English dictations, without an AI model: spoken letters such as \"a p i\" become API, \"prs\" becomes PRs, and \"github\" becomes GitHub. Your vocabulary's spellings win"
+                "Write common tech terms the standard way in English, French, and Italian dictations, without an AI model: spoken letters such as \"a p i\" become API, \"prs\" becomes PRs, and \"github\" becomes GitHub. Your vocabulary's spellings win"
             }
             Self::ItalianCleanup => {
                 "Remove hesitations such as ehm and mmm from Italian dictations and fix accent and apostrophe slips such as perchè, pò, and qual'è, without an AI model"
@@ -308,6 +308,9 @@ impl Feature {
             }
             Self::ScreenshotCopyCloses => {
                 "With Screenshots on, pressing Copy or Command-C in the screenshot editor puts the edited picture on the clipboard, then closes the editor and dismisses the card in the corner it was opened from. A screenshot saved to a file stays saved; one that wasn't saved is let go. If the copy fails, the editor stays open with your edits. Recordings are unchanged. Off, the editor stays open after Copy (macOS)"
+            }
+            Self::RecordingShiftInk => {
+                "With Screenshots on, holding Shift by itself during a screen recording draws short-lived ink wherever the pointer moves over the recorded area, as Annotate does, with no click needed. Releasing Shift ends the line, which fades shortly after. Shift with a click and drag and the Draw button work as before. Off, Shift ink needs a click and drag (macOS)"
             }
             Self::HideMeetingMenuBarTimer => {
                 "Show only Hex's recording icon in the menu bar while a meeting records, without the elapsed time beside it; the menu still shows the elapsed time (macOS)"
