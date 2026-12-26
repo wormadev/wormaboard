@@ -404,11 +404,16 @@ fn chips(ui: &Ui, p: Paint, rows: &[Row], width: f32, layer: &mut Vec<El>) -> El
     let label_width = |s: &str| rune::text::measure(s, &[], p.k.ty.ui, None).0;
     let pill_width = |s: &str| frame + label_width(s);
     let all = tr("All");
+    let bar_px = if p.rows_v2 {
+        (controls::page_edge(p) - CHIP_PX).max(0.0)
+    } else {
+        CHIP_BAR_PX
+    };
     let mut bar = row()
         .key("chips")
         .role("radiogroup")
         .label(tr("Category"))
-        .px(CHIP_BAR_PX)
+        .px(bar_px)
         .pt(tune!(p, title_gap, controls::title_gap(p)))
         .pb(super::super::list_detail::BODY_TOP)
         .gap(CHIP_GAP)
@@ -420,7 +425,7 @@ fn chips(ui: &Ui, p: Paint, rows: &[Row], width: f32, layer: &mut Vec<El>) -> El
             groups.push((group, CHIP_GAP + pill_width(group::name(group))));
         }
     }
-    let mut room = width - 2.0 * CHIP_BAR_PX - pill_width(all);
+    let mut room = width - 2.0 * bar_px - pill_width(all);
     let overflow = groups.iter().map(|g| g.1).sum::<f32>() > room;
     if overflow {
         room -= CHIP_GAP + frame + label_width(&more);
@@ -600,7 +605,7 @@ fn footer(p: Paint) -> El {
         .key("restart-onboarding");
     row()
         .key("footer")
-        .mx(controls::row_px(p))
+        .mx(if p.rows_v2 { 0.0 } else { controls::row_px(p) })
         .gap(8.0)
         .center_y()
         .child(
