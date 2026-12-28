@@ -3,7 +3,7 @@
 // and opening the page on localhost lists any spot where the two disagree.
 
 export const release = {
-  version: "4.0.0-beta.9",
+  version: "4.0.0-beta.11",
   baseline: "Rust Hex 3.9.1 / dev-2388",
 }
 
@@ -25,7 +25,7 @@ export const pairs = {
 
 const RELEASE_BASE = "https://anoma.ly/release/hex/desktop/beta"
 
-// Direct beta-channel downloads (decimal MB from 4.0.0-beta.9 beta.json).
+// Direct beta-channel downloads (decimal MB from 4.0.0-beta.11 beta.json).
 export const downloads = {
   "macos-arm64-dmg": {
     url: `${RELEASE_BASE}/macos-arm64-dmg`,
@@ -37,7 +37,7 @@ export const downloads = {
     url: `${RELEASE_BASE}/windows-x64-zip`,
     label: "Download for Windows",
     meta: "Windows 10/11 · x64",
-    sizeMb: 25.6,
+    sizeMb: 25.7,
   },
   "linux-x64-deb": {
     url: `${RELEASE_BASE}/linux-x64-deb`,
@@ -63,7 +63,7 @@ export const downloads = {
     url: `${RELEASE_BASE}/linux-arm64-tar`,
     label: "Download for Linux",
     meta: "Linux arm64 · .tar.gz",
-    sizeMb: 13.1,
+    sizeMb: 13.2,
   },
 }
 
