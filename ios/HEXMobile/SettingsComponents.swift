@@ -511,6 +511,7 @@ enum SettingsSnapshotFixture {
         keyboard.noCommaKey = on
         keyboard.liveWords = on
         keyboard.barTools = on
+        keyboard.deleteSlider = on
         keyboard.holdSpaceDictates = on
         keyboard.quickAccents = on
         keyboard.periodPunctuation = on
