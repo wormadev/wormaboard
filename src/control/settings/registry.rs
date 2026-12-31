@@ -733,6 +733,11 @@ pub(super) const KEYS: &[Key] = &[
         "Labs: add a space before a dictation pasted right after a word (macOS)",
     ),
     key(
+        "labs.space_after_dictation",
+        Kind::Bool,
+        "Labs: add a space after each pasted dictation",
+    ),
+    key(
         "labs.picker_sort_filter",
         Kind::Bool,
         "Labs: sort the Local transcription picker by recommendation, size, or name, and show only models for the saved language",
@@ -964,6 +969,11 @@ pub(super) const KEYS: &[Key] = &[
         "labs.remember_redaction",
         Kind::Bool,
         "Labs: with labs.capture on, Redact in the screenshot editor starts with the style and strength last chosen there (screenshots.redaction_style and screenshots.redaction_strength); off, it starts at black for every screenshot (macOS)",
+    ),
+    key(
+        "labs.step_markers",
+        Kind::Bool,
+        "Labs: with Capture on, the screenshot editor gains a Step marker tool that places the next number in a filled circle on each click; markers move, take the color and size controls, start from a number you set, and renumber when one is deleted (macOS)",
     ),
     key(
         "labs.annotate_shortcut_pastes",

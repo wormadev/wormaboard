@@ -91,10 +91,12 @@ mod shortcuts;
 mod signature;
 mod sound_alike_vocabulary;
 mod sound_server;
+mod space_after_dictation;
 mod speaker_diarization;
 mod speaker_names;
 mod speaker_voice_names;
 mod start_in_menu_bar;
+mod step_markers;
 mod stills;
 mod strings;
 mod style;
@@ -428,6 +430,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         voice_remote::TRANSLATIONS,
         window_refresh::TRANSLATIONS,
         horizon_typing::TRANSLATIONS,
+        space_after_dictation::TRANSLATIONS,
         paste_dictation_audio::TRANSLATIONS,
         vocabulary_spellings::TRANSLATIONS,
         sound_alike_vocabulary::TRANSLATIONS,
@@ -440,6 +443,7 @@ pub(super) fn all_translations() -> impl Iterator<Item = &'static (&'static str,
         screenshot_copy_closes::TRANSLATIONS,
         recording_shift_ink::TRANSLATIONS,
         remember_redaction::TRANSLATIONS,
+        step_markers::TRANSLATIONS,
         shortcuts::TRANSLATIONS,
         compositor_shortcuts::TRANSLATIONS,
         history_actions::TRANSLATIONS,
