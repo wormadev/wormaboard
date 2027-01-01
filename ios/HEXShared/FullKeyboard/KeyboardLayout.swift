@@ -654,7 +654,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
     /// them, an iPad, and Dvorak letters with Dvorak punctuation, which puts them on row 1). True
     /// even where the space bar has no room and they are skipped, so a bar too narrow is key for
     /// key the same either way.
-    let commaPeriodKeys: Bool
+    let commaPeriodKeys: CommaPeriodKeys
     /// Settings › Labs › No comma key: the comma is left off everywhere Hex draws one of its own
     /// (the keys beside space above, and the 123 and #+= pages' punctuation row), and the period
     /// stays. A docked iPad's Apple rows keep the keys Apple draws.
@@ -691,7 +691,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         numberRow: Bool = false,
         joinsUnfoldedKeyboard: Bool = false,
         dvorakPunctuation: Bool = false,
-        commaPeriodKeys: Bool = false,
+        commaPeriodKeys: CommaPeriodKeys = [],
         noCommaKey: Bool = false,
         availableHeight: CGFloat? = nil
     ) {
@@ -716,8 +716,8 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         self.dvorakPunctuation = dvorakPunctuation && pad?.isDocked != true && letters == .dvorak
         // An iPhone's letters page in a text field only (not web search, whose `.` is Apple's),
         // and not where Dvorak punctuation already puts comma and period on row 1.
-        self.commaPeriodKeys = commaPeriodKeys && pad == nil && layer == .letters && field == .text
-            && !self.dvorakPunctuation
+        self.commaPeriodKeys = pad == nil && layer == .letters && field == .text && !self.dvorakPunctuation
+            ? commaPeriodKeys : []
         self.noCommaKey = noCommaKey
         let innerWidth = width - 2 * self.horizontalInset
         var metrics = KeyboardMetrics.for(
@@ -1063,7 +1063,7 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         posture: KeyboardPosture,
         joinedUnfoldedWide: Bool,
         dvorakPunctuation: Bool,
-        commaPeriodKeys: Bool,
+        commaPeriodKeys: CommaPeriodKeys,
         noCommaKey: Bool = false
     ) -> [KeyboardKey] {
         let innerWidth = width - 2 * inset
@@ -1331,8 +1331,9 @@ nonisolated struct KeyboardLayout: Equatable, Sendable {
         // Settings › Labs › Comma and period keys: a comma just left of the space bar and
         // a period just right of it, taking their width from it, where the bar still holds a
         // letter-wide key and a space besides both.
-        if commaPeriodKeys {
-            Self.addCommaPeriodKeys(to: &drawn, keyWidth: referenceW, gap: m.gap, comma: !noCommaKey)
+        let punctuationKeys = noCommaKey ? commaPeriodKeys.subtracting(.comma) : commaPeriodKeys
+        if !punctuationKeys.isEmpty {
+            Self.addCommaPeriodKeys(punctuationKeys, to: &drawn, keyWidth: referenceW, gap: m.gap)
         }
 
         // Touch targets: split every gap down the middle; outer keys reach the edges, and row 1

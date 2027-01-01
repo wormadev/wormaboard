@@ -17,7 +17,7 @@ extension KeyboardLayout {
         letters: KeyboardLetterLayout = .own,
         hexPlacement placement: HexKeyPlacement,
         dvorakPunctuation: Bool = false,
-        commaPeriodKeys: Bool = false,
+        commaPeriodKeys: CommaPeriodKeys = [],
         noCommaKey: Bool = false
     ) -> (keys: [KeyboardKey], split: SplitGeometry) {
         typealias G = SplitGeometry
@@ -141,8 +141,9 @@ extension KeyboardLayout {
         // Settings › Labs › Comma and period keys: a comma just left of the left half's
         // space bar and a period just right of the right half's, taking their width from the
         // bars, where each still holds a letter-wide key and a space besides it.
-        if commaPeriodKeys {
-            Self.addSplitCommaPeriodKeys(to: &drawn, keyWidth: G.keyWidth, gap: G.gap, comma: !noCommaKey)
+        let punctuationKeys = noCommaKey ? commaPeriodKeys.subtracting(.comma) : commaPeriodKeys
+        if !punctuationKeys.isEmpty {
+            Self.addSplitCommaPeriodKeys(punctuationKeys, to: &drawn, keyWidth: G.keyWidth, gap: G.gap)
         }
 
         // Touch targets: each half tiles from its side to half a gap past its inner key; the

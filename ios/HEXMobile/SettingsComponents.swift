@@ -507,7 +507,8 @@ enum SettingsSnapshotFixture {
         keyboard.domainHolds = on
         keyboard.manageAutocorrectRules = on
         if scene.contains("-rules") { seedAutocorrectRules() }
-        keyboard.commaPeriodKeys = on
+        keyboard.commaKey = on
+        keyboard.periodKey = on
         keyboard.noCommaKey = on
         keyboard.liveWords = on
         keyboard.barTools = on

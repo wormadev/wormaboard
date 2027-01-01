@@ -71,7 +71,7 @@ extension FullKeyboardEngineTests {
     }
 
     func testHeldPeriodOffersPunctuationThenDomainsInAddressFields() {
-        engine.commaPeriodKeys = true
+        engine.commaPeriodKeys = .both
         engine.heldExtras = HeldKeyExtras(symbols: true, domains: KeyboardDomains.domains(for: .english, region: "US"))
         XCTAssertEqual(engine.heldHint(for: engine.layout.key(.character("."))!), "!?")
         down(1, .character("."))
