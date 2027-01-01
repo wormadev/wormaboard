@@ -1426,12 +1426,22 @@
         }
       }
     },
-    "Comma and period keys" : {
+    "Comma key" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "逗号和句号键"
+            "value" : "逗号键"
+          }
+        }
+      }
+    },
+    "Period key" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "句号键"
           }
         }
       }
@@ -3991,12 +4001,22 @@
         }
       }
     },
-    "Comma and period beside the space bar" : {
+    "Comma left of the space bar" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "空格键两侧的逗号和句号"
+            "value" : "空格键左侧的逗号"
+          }
+        }
+      }
+    },
+    "Period right of the space bar" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空格键右侧的句号"
           }
         }
       }

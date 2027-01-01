@@ -965,17 +965,22 @@ black box): ض ص ق ف غ ع ه خ ح ج, ش س ي ب ل ا ت ن م ك, and ظ
 one column wide, with the same long presses. Apple's third, Arabic-With-QWERTY, isn't offered.
 Apple's tashkeel key (the harakat on a held key by the space bar) has no place on Hex's
 bottom row and isn't offered; the Duo's split keyboard keeps its shift key. Suggestions,
-autocorrect and Swipe typing read `HEXKeyboard/TypingModel/ar.hextm`, 150,000 words and
-265,145 word pairs from three Leipzig Corpora Collection corpora (Arabic news 2020 and 2022,
-Wikipedia 2021, a million sentences each; CC BY 4.0, see Acknowledgements), built by
+autocorrect and Swipe typing read `HEXKeyboard/TypingModel/ar.hextm`, 150,066 words and
+271,947 word pairs from three Leipzig Corpora Collection corpora (Arabic news 2020 and 2022,
+Wikipedia 2021, a million sentences each; CC BY 4.0, see Acknowledgements) and as many words
+again of OpenSubtitles 2018 Arabic, plus the Kuwaiti and Gulf chat words in
+`scripts/ar-gulf-words.tsv` (شلونك, شنو, هالحين, يبيله: the corpora have them thinly or not at
+all), picked by hand and weighted by the larger of their share of Twitter Gulf Arabic dialect
+2018-2020 (CC BY 4.0) and their wordfreq 3.1.1 frequency, built by
 `scripts/build-arabic-typing-model.py`: tashkeel, the superscript alef and tatweel are
 dropped in the counts and in every lookup (`ArabicTyping.lookupForm`), while hamza forms, ة
 and ه, and ى and ي stay distinct letters, since they make other words (على and علي). The
 decoder reads أ إ آ from ا, ؤ from و and ئ from ي as accented letters (their base by NFD),
 so a bare alef can become أ where the bare spelling isn't common itself ("انا" stays). The
 corpora are news and encyclopaedia text: everyday words are in (أنا, شكرا, كيف, حبيبي,
-بكرة), dialect spellings thinly. Clean swipes through the model's 300 commonest words of two
-or more letters read as the word first 290 times and among the three readings all 300
+بكرة), other dialects' spellings thinly. Clean swipes through the model's 300 commonest words
+of two or more letters read as the word first 283 times (the same 17 misses as before the Gulf
+words, mostly a bare alef read as أ or إ) and among the three readings all 300
 (`testCommonArabicWordsDecodeFromCleanSwipes`, iPhone 17 Pro simulator, iOS 26.4). The
 iPhone's own Arabic dictionary backs autocorrect's "is it a word" (`UITextChecker` lists
 `ar`), though the simulator's fails to load ("Lexicon creation for ar failed"), so the tap
@@ -1031,7 +1036,7 @@ punctuation keys join only the left half, on a pitch narrowed so it keeps its ri
 top-row keys are narrower), and `;` takes from the left space bar. On the joined keyboard, web
 search, URL and email fields keep row 1's `,` and `.` (with `/` beside space in URL fields and
 `@` in email fields, and no second `.`), while the split Duo keeps each field's punctuation
-beside space; Labs › Comma and period keys adds no second pair
+beside space; Labs › Comma key and Period key add no second pair
 beside the space bar where this experiment put them on row 1. Off, every layout is key for key
 the one it was. Kept per
 language in the App Group
@@ -1352,17 +1357,22 @@ Hex's keys have no VoiceOver elements anywhere yet, the pad's included. Unit tes
 (`KeyboardLayoutTests`, `FullKeyboardEngineTests`, `ShiftStateMachineTests`) and simulator
 screenshots beside Apple's; no physical iPhone run checks it.
 
-## Comma and period keys (full keyboard, iPhone)
+## Comma key and Period key (full keyboard, iPhone)
 
-Settings › Labs › Comma and
-period keys (off by default, `experiments.commaPeriodKeys`, App Group) puts a comma just
-left of the space bar and a period just right of it, both a letter wide, on the letters page
-in a plain text field. On the joined keyboard the comma starts where the bar used to start
-and the period ends where it used to end, the bar moving inward at both ends; on the Duo's
-split keyboard the comma takes from the left half's bar and the period from the right
-half's, each bar keeping its inner edge. Neither is added unless the bar still holds a
-letter-wide space after them (on an upright iPhone showing both the globe and emoji keys
-with the Hex key beside space there isn't room, so they're skipped). They type `,` and `.`
+Settings › Labs › Comma key
+(`experiments.commaKey`) puts a comma just left of the space bar and Settings › Labs ›
+Period key (`experiments.periodKey`) a period just right of it, each off by default (App
+Group), each a letter wide, on the letters page in a plain text field. WormaBoard splits
+upstream's one Comma and period keys switch (`experiments.commaPeriodKeys`) in two so either
+key can be on alone; a switch never set follows that old one, so a keyboard that had it on
+keeps both keys. On the joined keyboard the comma starts where the bar used to start and the
+period ends where it used to end, the bar moving inward at that end only; alone, a period
+stands right of space as Apple's web search `.` does, one letter wide. On the Duo's split
+keyboard the comma takes from the left half's bar and the period from the right half's,
+each bar keeping its inner edge. Nothing is added unless the bar still holds a letter-wide
+space after every key that's on (on an upright iPhone showing both the globe and emoji keys
+with the Hex key beside space there isn't room for both, so they're skipped; one alone
+still fits wherever the bar holds two letters and a gap). They type `,` and `.`
 with shift on too (they have no shifted symbols). The 123 and #+= pages, a URL, email or web
 search field (each keeps its own `.`, so there is never a second one), an iPad, and English's Dvorak letters while Dvorak
 punctuation puts both on row 1 are unchanged. Off, every layout is key for key the one it
@@ -1842,8 +1852,8 @@ and Quick accents still moves the selection to the main accent. The map is Andro
 on letter keys (`LetterFeedback.letterSymbols`), keyed by letter so every layout keeps it:
 `a @ s # d $ f _ g & h - j + k ( l )`, `z * x " c ' v : b ; n ! m ?`, and on row 1 only
 `q % w \ e | r = t [ y ] u < i > o { p }` (`AccentCatalog.letterSymbol`). Letters outside
-a–z (Cyrillic, Greek, Korean, Arabic) have none. A held letters-page `.` (Comma and period
-keys, Dvorak punctuation, or a URL, email or web search field's) shows `!?` and opens
+a–z (Cyrillic, Greek, Korean, Arabic) have none. A held letters-page `.` (Period
+key, Dvorak punctuation, or a URL, email or web search field's) shows `!?` and opens
 `. ! ? , ' " - : …` with `.` selected (`AccentCatalog.periodSymbols`). The 123 and #+= pages
 and an iPad are unchanged. Unlike Android, a row-1 letter offers its symbol, not a digit,
 with the number row off. Off, every key holds what it did. Unit tests
