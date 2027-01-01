@@ -151,7 +151,16 @@ The app shows these under Settings › Acknowledgements (`HEXMobile/Acknowledgem
   [Aya Dataset](https://huggingface.co/datasets/CohereLabs/aya_dataset) by Cohere Labs,
   licensed under the [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
   Hex cleaned and sampled the text; the model holds what it learned from it, not the text
-  itself. The release's `LICENSES.md` travels with the model.- **RLA-ES:** Spanish words are checked against RLA-ES, the Spanish spelling dictionaries
+  itself. The release's `LICENSES.md` travels with the model.
+- **Twitter Gulf Arabic dialect and wordfreq:** the Arabic keyboard's Kuwaiti and Gulf chat
+  words (`scripts/ar-gulf-words.tsv`) take their frequencies from Twitter Gulf Arabic dialect
+  2018-2020 by Ahmed Sabir
+  (<https://huggingface.co/datasets/AhmedSSabir/Gulf-Arabic-Tweets-2018-2020>, revision
+  `b549bc3`), licensed under
+  [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/), and from
+  wordfreq 3.1.1 by Robyn Speer (<https://github.com/rspeer/wordfreq>), whose data is licensed
+  under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- **RLA-ES:** Spanish words are checked against RLA-ES, the Spanish spelling dictionaries
   for LibreOffice by Santiago Bosio and contributors (Spain and Mexico), used under the
   [Mozilla Public License 1.1](https://www.mozilla.org/en-US/MPL/1.1/)
   (<https://github.com/sbosio/rla-es>).
